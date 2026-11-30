@@ -86,7 +86,7 @@ export function creatureMoveOptions(kind, names = customMovesFor(CREATURE_KINDS[
 
 /** Every creature param, in panel order (CreatureUI.js; checked by tests/audit-creature.mjs). */
 export const CREATURE_PARAM_IDS = ['creature.active', 'creature.kind', 'creature.segment', 'creature.advance',
-  'creature.loops', 'creature.speed', 'creature.skin', 'creature.texsrc', 'creature.scale', 'creature.withObject'];
+  'creature.loops', 'creature.speed', 'creature.skin', 'creature.texsrc', 'creature.tiles', 'creature.scale', 'creature.withObject'];
 
 /**
  * True for a param the creature is moving BY ITSELF right now: creature.segment
@@ -140,6 +140,8 @@ export function registerCreatureParams(ps) {
   ps.register({ id: 'creature.texsrc', type: 'select', select: true, options: OPT_SOURCES, value: Math.max(0, OPT_SOURCES.indexOf('Movie A')),
     label: 'Skin Source', group: g,
     help: 'The picture the Video skin wears: the camera, a movie, the draw layer, a mix bus — any source. It is wrapped onto the body from three sides and sticks to the skin as the creature bends and stretches. Used only while Skin is Video.' });
+  ps.register({ id: 'creature.tiles', type: 'continuous', value: 1, min: 0.25, max: 8, step: 0.01, label: 'Skin Tiles', group: g,
+    help: 'How many times the Skin Source picture repeats across the animal. 1: one picture spans it. Higher: smaller pictures, each next one mirrored so they meet without a seam. Below 1: a close-up of part of the picture. Used only while Skin is Video.' });
   ps.register({ id: 'creature.scale', type: 'continuous', value: 1, min: 0.1, max: 4, step: 0.01, label: 'Creature Size', group: g,
     help: 'Size of the creature. At 1 it fills the picture with the 3D camera at its defaults; Transform (position, rotation, spin, scale) moves it as it moves the object.' });
   ps.register({ id: 'creature.withObject', type: 'toggle', value: 0, label: 'Show Object', group: g,

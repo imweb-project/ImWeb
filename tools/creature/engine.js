@@ -9,7 +9,7 @@
 //
 //   const c = createCreature(THREE, def, view, { world, envMap, shadows, furTry, segment });
 //   each frame: c.step(dt × speed, { advance: 'next' | 'random' | 'off', loops, springs })
-//   c.jump(i) · c.setSkin('soft' | 'chrome' | 'glass' | 'video') · c.setVideo(texture) · c.onSegment = i => … · c.dispose()
+//   c.jump(i) · c.setSkin('soft' | 'chrome' | 'glass' | 'video') · c.setVideo(texture, tiles) · c.onSegment = i => … · c.dispose()
 //
 // Skin is built ONCE and bound to bones; each frame only bone transforms change (GPU skinning).
 import { TAU, segmentState, lerpState, makePose, chainLengths } from './core.js';
@@ -160,7 +160,7 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
         uMottle: { value: fx.mottle ?? 0 }, uBump: { value: fx.bump ?? 0 },
         uSlit: { value: new THREE.Vector2(fx.slit?.[0] ?? 0, fx.slit?.[1] ?? 0) }, uBlink: { value: 0 },
         uSuck: { value: fx.suckers ? 1 : 0 }, uPhase: { value: 0 }, uTime: { value: 0 },
-        uVideo: { value: null }, uVideoOn: { value: 0 }, uVideoBox: { value: videoBox },
+        uVideo: { value: null }, uVideoOn: { value: 0 }, uVideoBox: { value: videoBox }, uVideoTiles: { value: 1 },
       });
       // A creature's own uniforms (skinFx.glsl.uniforms: name → number or [2–4 numbers]); pose()
       // can set them every frame through P.parts.uniforms.
@@ -170,17 +170,18 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
       sh.vertexShader = 'attribute vec2 aSk;\nattribute vec3 aEye;\nattribute vec3 aTint;\nattribute float aAlpha;\nattribute vec4 aCustom;\nvarying vec2 vSk;\nvarying vec3 vEye;\nvarying vec3 vBind;\nvarying vec3 vTint;\nvarying float vAlpha;\nvarying vec4 vCustom;\nvarying vec3 vBindNrm;\n' +
         sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSk = aSk; vEye = aEye; vBind = position; vTint = aTint; vAlpha = aAlpha; vCustom = aCustom; vBindNrm = normal;');
       sh.fragmentShader = `uniform vec3 uUnder; uniform float uColour, uMottle, uBump, uBlink, uSuck, uPhase, uTime; uniform vec2 uSlit;
-uniform sampler2D uVideo; uniform float uVideoOn; uniform vec4 uVideoBox;
+uniform sampler2D uVideo; uniform float uVideoOn; uniform vec4 uVideoBox; uniform float uVideoTiles;
 varying vec2 vSk; varying vec3 vEye; varying vec3 vBind; varying vec3 vTint; varying float vAlpha; varying vec4 vCustom; varying vec3 vBindNrm;
 ${decl}
 ${NOISE}
 ${G.head || ''}
 // The Video skin's picture at this bit of skin, in linear light (a camera or movie frame is stored
 // ready for the screen; the lighting below works in linear). uVideoBox = bind-space centre, 1 / size.
+// uVideoTiles = how many pictures across the animal; each next one is mirrored, so they meet without a seam.
 vec2 videoMirror(vec2 u){ return 1.0 - abs(fract(u * 0.5) * 2.0 - 1.0); }
 vec3 videoSkin(){
   vec3 w = pow(abs(normalize(vBindNrm)), vec3(4.0)); w /= (w.x + w.y + w.z);
-  vec3 q = (vBind - uVideoBox.xyz) * uVideoBox.w + 0.5;
+  vec3 q = (vBind - uVideoBox.xyz) * uVideoBox.w * uVideoTiles + 0.5;
   vec3 c = texture2D(uVideo, videoMirror(q.zy)).rgb * w.x + texture2D(uVideo, videoMirror(q.xz)).rgb * w.y + texture2D(uVideo, videoMirror(q.xy)).rgb * w.z;
   return pow(c, vec3(2.2));
 }
@@ -251,8 +252,12 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
   SKINS.video = () => ({
     limb: made(patchSkin(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0, side: THREE.DoubleSide }), false)),
     body: made(new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.4, side: THREE.DoubleSide })) });
-  let mats = SKINS.soft(), skinName = 'soft';
-  let video = null;   // the picture the Video skin wears (a texture the HOST owns; never freed here)
+  // A skin's materials are made the first time it is worn and then KEPT: going back to a skin is
+  // instant, and a host can compile them all ahead (wear each once) so no skin pauses on first use.
+  const skinMats = { soft: SKINS.soft() };
+  let mats = skinMats.soft, skinName = 'soft';
+  let video = null, videoTiles = 1;   // the picture the Video skin wears (a texture the HOST owns; never freed here)
+  let skinTime = 0;                   // uTime, shared by every skin, so a skin worn again does not jump
 
   // ---- Body: every chain in ONE SkinnedMesh with ONE skeleton (one draw call) --------------
   // A chain of nb segments has nb+1 bones; bone i sits at joint i and owns segment i.
@@ -437,15 +442,16 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
 
   function setSkin(name) {
     if (!SKINS[name] || name === skinName) return;
-    const old = mats; mats = SKINS[name](); skinName = name;
+    mats = skinMats[name] ??= SKINS[name](); skinName = name;
     limbs.material = mats.limb; parts.meshes.forEach(m => { m.material = mats.body; });
     (parts.limbMeshes || []).forEach(m => { m.material = mats.limb; });
-    old.limb.dispose(); old.body.dispose();
     furShells.forEach(m => { m.visible = name === 'soft'; });
   }
-  // The picture the Video skin wears: any texture, or null for plain white. The host calls this as
-  // often as it likes (every frame, for a source that may be re-routed) and goes on owning the texture.
-  function setVideo(texture) { video = texture || null; }
+  // The picture the Video skin wears: any texture, or null for plain white, and how many times it
+  // repeats across the animal (1 = one picture spans it; below 1 shows a part of the picture). The host
+  // calls this as often as it likes (every frame, for a source that may be re-routed) and goes on
+  // owning the texture.
+  function setVideo(texture, tiles = 1) { video = texture || null; videoTiles = tiles > 0 ? tiles : 1; }
 
   // ---- Applying a pose to the bones --------------------------------------------------------
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -518,10 +524,12 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
     hook?.(P, phase);
     if (springs) applySprings(dt); else SPR.forEach(s => { s.ready = false; });
     view.apply(P, parts, skinParts);
+    skinTime += dt;
     for (const mesh of [limbs, ...furShells]) {
       const sh = mesh.material.userData.shader; if (!sh) continue;
-      sh.uniforms.uBlink.value = P.parts.blink ?? 0; sh.uniforms.uPhase.value = phase; sh.uniforms.uTime.value += dt;
+      sh.uniforms.uBlink.value = P.parts.blink ?? 0; sh.uniforms.uPhase.value = phase; sh.uniforms.uTime.value = skinTime;
       sh.uniforms.uVideo.value = video; sh.uniforms.uVideoOn.value = video && skinName === 'video' ? 1 : 0;
+      sh.uniforms.uVideoTiles.value = videoTiles;
       for (const [k, v] of Object.entries(P.parts.uniforms || {})) {   // a creature's own uniforms (skinFx.glsl)
         const u = sh.uniforms[k]; if (!u) continue;
         if (Array.isArray(v)) u.value.fromArray(v); else u.value = v;
@@ -603,7 +611,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
     };
     body.traverse(free); worldAdded.forEach(o => o.traverse(free));
     limbs.customDepthMaterial?.dispose();
-    mats.limb.dispose(); mats.body.dispose();
+    for (const m of Object.values(skinMats)) { m.limb.dispose(); m.body.dispose(); }   // every skin worn, not only this one
     limbs.skeleton.dispose(); boneTex.dispose();
   }
 

@@ -64,6 +64,9 @@
  *      it is resolved by the canonical resolver with the feedback guard, and
  *      main.js counts it as a reader of that source — a lazily drawn source
  *      (a Mix bus, Growth) worn as skin was otherwise a texture nobody drew.
+ *      Skin Tiles reaches the shader. And every skin is compiled AND drawn
+ *      once off screen while the animal loads, and kept: a skin made only
+ *      when first worn stopped the whole picture for 0.8–4 s then (6, 9).
  *
  * Calibrated 2026-11-23 with nine mutations, each caught and each restored to
  * green: a movement renamed in a definition (1); two movements swapped in
@@ -73,7 +76,9 @@
  * skip removed from liveIsUnsaved() (8a); creature.segment taken out of the
  * AI's exclusions (8b); and for the Video skin two more: the
  * reader row removed from main.js, and the picture never switched on in the
- * engine (9).
+ * engine (9). Added 2026-11-30, four more: skins made again on each wear,
+ * only the shown skin warmed, warmed but not drawn (6), and the shader
+ * ignoring Skin Tiles (9).
  *
  * Run:  node tests/audit-creature.mjs
  */
@@ -240,7 +245,7 @@ console.log('6. CreatureObject');
   const log = { compiled: [], rendered: [] };
   let warmGate = null;                                     // set to a promise to hold a warm-up open
   const sm = {
-    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(60, 16 / 9, 0.01, 1000), target: { isRenderTarget: true },
+    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(60, 16 / 9, 0.01, 1000), target: new THREE.WebGLRenderTarget(8, 8),
     _depthMat: Object.assign(new THREE.MeshDepthMaterial(), { onBeforeCompile() {} }), _normalMat: new THREE.MeshNormalMaterial(),
     renderer: {
       autoClear: true, _rt: null,
@@ -249,7 +254,7 @@ console.log('6. CreatureObject');
       render(root) {
         const seen = [];
         root.traverseVisible(o => { if (o.geometry) seen.push({ o, material: o.material }); });
-        log.rendered.push({ root, seen, autoClear: this.autoClear });
+        log.rendered.push({ root, seen, autoClear: this.autoClear, target: this._rt });
       },
     },
   };
@@ -257,6 +262,7 @@ console.log('6. CreatureObject');
   const ps = newPs();
   let makes = 0;
   const cr = new CreatureObject(sm, loadFiles);
+  cr._environment = () => null;   // Chrome/Glassy's room reflection needs a real GPU (PMREM); warming wears them too
   const make0 = cr._make.bind(cr); cr._make = (...a) => { makes++; return make0(...a); };
   const mesh = new THREE.Object3D();
   const frame = (dt = 1 / 60) => { cr.tick(ps, dt, mesh, 1); cr.face(sm.camera, new THREE.Vector3()); };
@@ -271,7 +277,20 @@ console.log('6. CreatureObject');
   frame(); await settle();
   check('on: the animal is fetched, built and shown', cr.shown && cr.kind === iOct && makes === 1, `kind ${cr.kind}, built ${makes}`);
   check('its shaders were compiled against the 3D scene\'s own target, which was put back after',
-    log.compiled.length === 1 && log.compiled[0].target === sm.target && sm.renderer._rt === null);
+    log.compiled.length > 0 && log.compiled.every(x => x.target === sm.target) && sm.renderer._rt === null);
+  // No skin may pause the picture the first time it is worn: every skin is
+  // compiled AND drawn once off screen while the animal loads, and kept.
+  const warmDraws = log.rendered.filter(r => r.target && r.target !== sm.target);
+  const warmSkins = new Set(warmDraws.map(r => r.seen.find(x => x.o === cr.creature?.limbs)?.material).filter(Boolean));
+  check('every skin is compiled and drawn once off screen before the animal is shown',
+    log.compiled.length === CREATURE_SKINS.length && warmDraws.length === CREATURE_SKINS.length && warmSkins.size === CREATURE_SKINS.length,
+    `compiled ${log.compiled.length}, drawn ${warmDraws.length}, distinct skins drawn ${warmSkins.size}, skins ${CREATURE_SKINS.length}`);
+  check('…it is shown in the skin the params ask for, at home in the scene, not in the warm-up stand-in',
+    cr.creature.skin === CREATURE_SKINS[Math.round(ps.get('creature.skin').value)] && cr.root.getObjectById(cr.creature.body.id) === cr.creature.body);
+  cr.creature.setSkin('chrome');
+  check('…and a skin worn later is the very material that was warmed (kept, not made again)', warmSkins.has(cr.creature.limbs.material));
+  cr.creature.setSkin('soft');
+  log.rendered.length = 0;
 
   // a. recall across animals, while the first is still on screen
   const last = CREATURE_KINDS[iCut].moves.length - 1;
@@ -378,16 +397,32 @@ console.log('9. Video skin');
   c.setVideo(tex); c.step(1 / 30, { advance: 'off' });
   check('Video skin + a picture: the shader is handed it and switched on', sh.uniforms.uVideo?.value === tex && sh.uniforms.uVideoOn?.value === 1);
   check('the picture spans the animal: its box is finite and not empty', [...sh.uniforms.uVideoBox.value.toArray()].every(Number.isFinite) && sh.uniforms.uVideoBox.value.w > 0 && sh.uniforms.uVideoBox.value.w < 1e5);
+  check('one picture spans the animal by default (Skin Tiles 1)', sh.uniforms.uVideoTiles?.value === 1);
+  c.setVideo(tex, 3); c.step(1 / 30, { advance: 'off' });
+  check('Skin Tiles reaches the shader, and the shader scales the picture by it',
+    sh.uniforms.uVideoTiles.value === 3 && /\(vBind - uVideoBox\.xyz\) \* uVideoBox\.w \* uVideoTiles/.test(sh.fragmentShader));
+  c.setVideo(tex, 0); c.step(1 / 30, { advance: 'off' });
+  check('…and a tiles of 0 (an LFO at its floor) falls back to one picture, not a picture shrunk to a point', sh.uniforms.uVideoTiles.value === 1);
   c.setVideo(null); c.step(1 / 30, { advance: 'off' });
   check('no picture: switched off (plain white), not sampling nothing', sh.uniforms.uVideoOn.value === 0);
   c.setVideo(tex); c.setSkin('soft'); const soft = compile(c.limbs.material); c.step(1 / 30, { advance: 'off' });
   check('any other skin ignores the picture', soft.uniforms.uVideoOn.value === 0);
+  const worn = []; for (const n of CREATURE_SKINS) { c.setSkin(n); worn.push(c.limbs.material); }
+  c.setSkin('soft');
+  const wornFreed = new Set(); worn.forEach(m => m.addEventListener('dispose', () => wornFreed.add(m)));
   let freed = false; tex.addEventListener('dispose', () => { freed = true; });
   let threw = ''; try { c.dispose(); } catch (e) { threw = String(e); }
   check('dispose() leaves the host\'s picture alone', !threw && !freed, threw);
+  check('dispose() frees every skin worn, not only the one on (skins are kept once made)', new Set(worn).size === CREATURE_SKINS.length && wornFreed.size === worn.length,
+    `${wornFreed.size} of ${new Set(worn).size} freed`);
 
   const ps = newPs(), p = ps.get('creature.texsrc');
   check('Skin Source is the canonical optional-source list itself, not a copy', p.options === OPT_SOURCES && p.options[0] === 'None' && p.options.length > 30);
+  const tiles = ps.get('creature.tiles');
+  check('Skin Tiles: a creature param right after Skin Source, 1 by default',
+    tiles?.value === 1 && tiles.min > 0 && tiles.max >= 4 && tiles.group === 'creature' && CREATURE_PARAM_IDS.indexOf('creature.tiles') === CREATURE_PARAM_IDS.indexOf('creature.texsrc') + 1);
+  check('CreatureObject hands Skin Tiles to the engine with the picture',
+    /c\.setVideo\(video, p\.get\('creature\.tiles'\)\?\.value \?\? 1\);/.test(read('src/scene3d/CreatureObject.js')));
   check('Skin lists Video last (appended; the first three keep their numbers)', ps.get('creature.skin').options.join() === 'Soft,Chrome,Glassy,Video' && CREATURE_SKINS.join() === 'soft,chrome,glass,video');
   const smSrc = read('src/scene3d/SceneManager.js'), main = read('src/main.js');
   check('SceneManager resolves it through _resolveOptSource and refuses the 3D scene\'s own picture',
