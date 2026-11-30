@@ -136,7 +136,7 @@ export class CreatureObject {
 
     const skin = CREATURE_SKINS[Math.round(p.get('creature.skin').value)] ?? 'soft';
     if (skin !== c.skin) c.setSkin(skin);
-    c.setVideo(video);
+    c.setVideo(video, p.get('creature.tiles')?.value ?? 1);
 
     // While another animal is on its way, the one on screen is no longer the
     // one the params describe: creature.segment already means a movement of
@@ -362,12 +362,56 @@ export class CreatureObject {
    * the wrong ones and the real ones would still compile on the first frame.
    */
   async _warm(stage) {
-    const r = this.sm.renderer, prev = r.getRenderTarget();
-    let ready;
-    r.setRenderTarget(this.sm.target);
-    try { ready = r.compileAsync(stage.home, this.sm.camera, this.sm.scene); }
-    finally { r.setRenderTarget(prev); }
-    await ready;
+    // EVERY skin, not just the one it will be seen in: each skin is its own
+    // program, and one made only when first worn stopped the picture then —
+    // a skin change in mid-performance. The engine keeps a skin's materials
+    // once made, so these stay ready. The skin it will be seen in goes first;
+    // tick() puts on whatever the params say once it is shown.
+    //
+    // Compiling ahead was not enough. Measured 2026-11-30 (owner's Mac,
+    // headless Chrome, a fresh constant in every shader so no cache could
+    // answer), first wear of each skin on a shown octopus, worst frame:
+    // Chrome 2.6–2.8 s, Glassy 3.5–3.7 s, Video 1.1 s with no warming;
+    // 0.8 / 1.7 / 0.4 s compiled ahead. The rest is the driver finishing the
+    // program at its first DRAW. So each skin is also drawn once, off screen,
+    // into a target like the scene's own: all of it is paid here, while the
+    // animal before this one is still on screen.
+    const sm = this.sm, c = stage.c, wear = c.skin;
+    const t = sm.target, tmp = new THREE.WebGLRenderTarget(4, 4, {
+      format: t.texture.format, type: t.texture.type, depthBuffer: t.depthBuffer, stencilBuffer: t.stencilBuffer, samples: t.samples });
+    // A program is keyed by the KINDS and numbers of lights, not by which
+    // ones: copies of the scene's lit lights give the same programs, and the
+    // animal can be drawn without entering the real scene.
+    const proxy = new THREE.Scene();
+    sm.scene.traverseVisible(o => { if (o.isLight) proxy.add(o.clone()); });
+    const culled = [];
+    stage.home.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });   // drawn wherever the camera points
+    const parent = stage.home.parent;
+    proxy.add(stage.home);
+    try {
+      for (const name of [wear, ...CREATURE_SKINS.filter(s => s !== wear)]) {
+        if (!this.sm) return;
+        c.setSkin(name);
+        const r = sm.renderer, prev = r.getRenderTarget();
+        let ready;
+        r.setRenderTarget(t);
+        try { ready = r.compileAsync(stage.home, sm.camera, proxy); }
+        finally { r.setRenderTarget(prev); }
+        await ready;
+        if (!this.sm) return;
+        const before = r.getRenderTarget();
+        r.setRenderTarget(tmp);
+        try { r.render(proxy, sm.camera); }
+        finally { r.setRenderTarget(before); }
+      }
+    } finally {
+      proxy.remove(stage.home);
+      parent?.add(stage.home);
+      culled.forEach(o => { o.frustumCulled = true; });
+      proxy.traverse(o => o.dispose?.());
+      tmp.dispose();
+      c.setSkin(wear);
+    }
   }
 
   /** The Chrome and Glassy skins reflect a room; built the first time one is worn. */

@@ -974,6 +974,7 @@ as it moves the object, and the 3D camera views it like anything else.
 | `creature.speed` | 0–2 | **Creature Speed** — 1 is the animal's natural pace, 0 holds it still |
 | `creature.skin` | Soft / Chrome / Glassy / Video | **Skin** — Soft is the animal's own skin, with its colours, markings and fur; Chrome and Glassy keep the body and the movement and replace the surface; Video wears the picture chosen in Skin Source |
 | `creature.texsrc` | SELECT (source) | **Skin Source** — the picture the Video skin wears: the camera, a movie, the draw layer, a mix bus, any source. Default Movie A. One picture spans the animal, wrapped on from three sides, and it sticks to the skin as the animal bends and stretches. Used only while Skin is Video |
+| `creature.tiles` | 0.25–8 | **Skin Tiles** — how many times the Skin Source picture repeats across the animal. 1: one picture spans it. Higher: smaller pictures, each next one mirrored so they meet without a seam. Below 1: a close-up of part of the picture. Used only while Skin is Video |
 | `creature.scale` | 0.1–4 | **Creature Size** — at 1 the animal fills the picture with the 3D camera at its defaults |
 | `creature.withObject` | TOGGLE | **Show Object** — off, the creature replaces the scene's own object (the geometry or imported model); on, both are shown and share Transform. Models M2–M4 are never hidden |
 

@@ -9,6 +9,16 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Creatures: Skin Tiles, and no pause when you change skin.** A new row
+  under Skin Source, **Skin Tiles**, sets how many times the picture repeats
+  across the animal: 1 is one picture spanning it, higher gives smaller
+  pictures (each next one mirrored, so they meet without a seam), below 1 a
+  close-up of part of the picture. And choosing Chrome, Glassy or Video for
+  the first time no longer stops the picture: every skin is now prepared while
+  the animal loads, so a skin change in mid-performance is instant (measured:
+  a pause of 0.2–0.4 s on a normal day, up to 4 s the first time on a
+  machine, now none). The price is paid when an animal first appears, which
+  takes about half a second longer.
 - **Two more creatures: Jellyfish and Peacock spider.** In the 3D workspace →
   **Creature** → **Animal**, the jellyfish (15 movements, from Sleep and Drift
   to Bloom and Fountain) and the peacock spider (19, from walking and jumping
