@@ -132,6 +132,14 @@ a render-loop expression, a serializer that needs a WebGL context to construct.
   correct code. Had that feature come without a check, the rig would have
   certified it. So when a brand-new check goes red, first ask whether the rig
   can observe the thing at all (LEARNED 2026-09-16).
+- **A simulator only tests the faults it can produce.** Six green audits over
+  a simulated projector-camera rig, and the first real frames found two design
+  errors: a clip threshold the simulator's whites never reached, and a camera
+  whose exposure drifts under full black. Before trusting a sim-green
+  pipeline, run the REAL chain once (a self-test feeding the real code real
+  frames, e.g. `?cam=self`) and measure the device. When the device
+  disagrees, add its behaviour to the simulator so the next change is tested
+  against it (LEARNED 2026-09-27).
 
 ## Wire it up
 

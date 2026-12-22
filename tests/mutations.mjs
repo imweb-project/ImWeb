@@ -2301,4 +2301,56 @@ export const MUTATIONS = [
     find: '  const out    = cur + delta * factor;',
     replace: '  const out    = Math.sign(next) * (SOFT_KNEE + room * Math.tanh((Math.abs(next) - SOFT_KNEE) / room));',
   },
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // Fixes whose absence raises no error (LEARNED 2026-09-25 … 09-27)
+  // ═════════════════════════════════════════════════════════════════════════
+  {
+    name: 'silent traps: a reused output window is written without a fresh document',
+    audit: 'audit-silent-traps.mjs',
+    file: 'src/main.js',
+    why: 'the old global scope survives document.write, the second `const` throws, and the projector is blank with the button reading "active"',
+    find: '        _win.location.replace("about:blank");\n',
+    replace: '',
+  },
+  {
+    name: 'silent traps: the noise gate reads only M1',
+    audit: 'audit-silent-traps.mjs',
+    file: 'src/main.js',
+    why: 'M2–M4 wearing Noise while M1 does not get a texture nobody generated',
+    apply: (s) => s.replace(/(const _scene3dNoise = ps\.get\('scene3d\.mat\.texsrc'\)\?\.value === 6) \|\|\n\s*SLOT_PREFIXES\.some\([^\n]*\n/, '$1;\n'),
+    expect: (out) => /const _scene3dNoise = ps\.get\('scene3d\.mat\.texsrc'\)\?\.value === 6;\n/.test(out),
+  },
+  {
+    name: 'silent traps: a Look that writes only its own values',
+    audit: 'audit-silent-traps.mjs',
+    file: 'src/inputs/GrowthPatterns.js',
+    why: 'a Feed offset or Lifetime left over from another experiment turns Mitosis into static dots, and nothing in the panel says so',
+    find: "  { name: 'Mitosis', values: { ...LOOK_BASE,",
+    replace: "  { name: 'Mitosis', values: {",
+  },
+  {
+    name: 'silent traps: growth.look loses reselect',
+    audit: 'audit-silent-traps.mjs',
+    file: 'src/controls/ParameterSystem.js',
+    why: 'the app starts with Mitosis shown, so choosing Mitosis is no change, onChange never fires, and the frame stays black',
+    apply: (s) => s.replace(/(id: "growth\.look"[\s\S]{0,300}?)    reselect: true,[^\n]*\n/, '$1'),
+    expect: (out, src) => out.length < src.length && !/id: "growth\.look"[\s\S]{0,400}?reselect: true/.test(out),
+  },
+  {
+    name: 'silent traps: a caller of three\'s async read-back appears',
+    audit: 'audit-silent-traps.mjs',
+    file: 'src/inputs/GrowthCurves.js',
+    why: 'PIXEL_PACK_BUFFER stays bound across the await and every synchronous readPixels in the app fails with GL error 1282',
+    apply: (s) => s + '\nexport const _mutantRead = (r, rt, buf) => r.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1, buf);\n',
+    expect: (out) => out.includes('_mutantRead'),
+  },
+  {
+    name: 'silent traps: the chosen camera is asked for with ideal only',
+    audit: 'audit-silent-traps.mjs',
+    file: 'src/inputs/CameraInput.js',
+    why: 'Chromium keeps the camera picked in its own prompt, so selecting the C922 leaves the FaceTime camera running with no error',
+    find: '          { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } },\n',
+    replace: '',
+  },
 ];

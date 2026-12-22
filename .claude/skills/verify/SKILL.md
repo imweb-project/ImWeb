@@ -477,6 +477,76 @@ Do not "fix" this by asking users to turn on secondary click. Ctrl+click and
 two-finger click both work, the guide says so, and a workaround in the docs
 outlives the bug it was written for.
 
+## Probes that read the wrong thing
+
+Nine ways a measurement came back plausible and wrong, each from one session.
+The common move: prove the probe on a known value before reading the unknown.
+
+**Re-run a surprising result RAW.** A filter between the probe and your eyes is
+part of the instrument: a `sed` that shortened a log deleted the take labels,
+and "Advance never fires under Beats" was the filter. Filter only output whose
+shape you have already seen unfiltered. And after a refused or failed COMPOUND
+command, check which parts ran — a refused command refuses all of it, so the
+edit inside it did not happen and the next runs drive the old script
+(LEARNED 2026-09-25).
+
+**Pixels at the 1/255 scale: not in Brave.** Brave adds ±1-level noise to every
+`getImageData` (farbling), different per profile. Before any 1-level pixel
+measurement, fill known values and read them back; if rgb(0,0,0) reads as 1,
+the browser is the bug. Use Chrome for Testing
+(`~/Library/Caches/ms-playwright/chromium-*/`) for pixels; Brave stays fine
+for DOM and param checks and for effects much larger than ±1
+(LEARNED 2026-09-25).
+
+**A probe that sets params races the app's own start-up.** The start-up state
+recall and watchers such as `sync3DActive()` silently undo what the probe set.
+Wait for `stateRestored` to go quiet, read the params back AT THE MOMENT of
+measuring, and drive a param by the route the app uses (route 3D to a layer),
+not the param a watcher owns. Three "Growth never drawn" readings were of a
+scene the probe had not built (LEARNED 2026-09-26).
+
+**Identical to the digit across a change: set it to an absurd value.** Two
+saturation factors gave byte-identical colour means; so did 0.0. The knob was
+not connected (a helper dropped its saturation argument). Before tuning, prove
+the parameter reaches the output; then dump the per-pixel inputs to find where
+it is lost (LEARNED 2026-09-26).
+
+**When you cannot trust a measurement's scale, use it as a zero detector.**
+An offline drift estimate said 0.018 and three methods disagreed by 50%; the
+GPU measurement was biased too, but a bias that scales every reading still
+reads zero at the true zero. Sweep the thing you control (0×, 2×, 2.5×, 3×)
+and find where the effect crosses zero: 2.6×, a 27-fold smaller residual
+(LEARNED 2026-09-26).
+
+**A GPU harness goes blind in ways that read as PASS.** Read a target into the
+array type of its TEXTURE type — a `Uint8Array` read of a HalfFloat target
+returns zeros with no error. Turn on `renderer.debug.checkShaderErrors = true`
+on every probe page — a shader that failed to compile left every behavioural
+test green, because they measured the pass beside it. And give each test one
+assertion that the component under change actually changed something
+(LEARNED 2026-09-26).
+
+**Time WHOLE frames; a 1-pixel sync only waits for passes that draw into that
+target.** Every other pass timed as ~0.03 ms and read as free while the frame
+was 10 ms slower than the parts. Vary one thing at a time across whole frames,
+or copy the pass's result into the synced target inside the timed loop. Chrome
+updates a fence only between tasks, so a probe must yield between frames; and
+`--virtual-time-budget` virtualises `performance.now()`, so timings under it
+are meaningless (LEARNED 2026-09-26, 2026-09-27).
+
+**Test a new behaviour against DAMAGE, not the calm case it was designed for.**
+A trained cellular automaton is stable only as trained: change how it steps
+(per-cell rate, freezing, a held neighbour) and it leaves its training
+distribution. "Settling" measured perfect until the owner drew on it and cells
+ran to 1e6. Put new behaviour in what is SHOWN or FED, never in how the rule
+steps — and build the storm first (60 overlapping strokes), since one clean
+wound passed where the storm blew 160 917 cells (LEARNED 2026-09-26).
+
+**After a resolution change, check EVERY per-cell overlay, not just coverage.**
+Decoration computed per grid cell survives any upsampling as the grid: a
+border baked per cell showed as grey stair-steps at screen resolution. Each
+overlay needs a continuous field of its own, or to go (LEARNED 2026-09-27).
+
 ## A run that changed nothing is void
 
 "page errors: []" is not a pass. Driving the Hypercube panel headless failed

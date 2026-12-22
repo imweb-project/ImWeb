@@ -87,6 +87,16 @@ duplicating it. Never delete one.
    `mapping: "standard"`, and the pad's MODE LED was lit in a photo posted two
    messages earlier. Indicators in a photo (LEDs, switch positions, mode
    labels) are data (LEARNED.md 2026-09-16).
+7. **A probability rule that misbehaves: measure the random source before
+   re-reading the rule.** `fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)`
+   is not a hash on PIXEL coordinates or on a growing time value — at p ≈ 1000
+   float32 has too few bits left, and a 0.14 % test passed for 16–17 % of
+   pixels, which read exactly like a logic bug in Mycelium's fork rule. It is
+   fine on uv (0–1), which is why the idiom "worked" elsewhere. Histogram the
+   hash at the coordinates AND session lengths actually used (three of four
+   suspects looked fine at t = 0 and collapsed at 1 h); use Hoskins' hash12
+   where it fails. `grep -rn 43758 src` lists the remaining users, several
+   still unmeasured (LEARNED.md 2026-09-25).
 
 ## One task per prompt — hard rule
 

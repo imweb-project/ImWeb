@@ -44,6 +44,17 @@ description: Minimal-diff edit workflow for ImWeb — recon with git log and gre
      fallback never engaging. Same family: a browser call that consumes user
      activation (`window.open`) silently disarms a permission request made
      after it — request BEFORE it, in the same gesture (LEARNED 2026-09-22).
+   - **Adding a consumer of something produced only when used** (noise, the
+     depth pass, an analog source, a mix bus): grep for the GATE before the
+     consumer ships. `_noiseUsed` read only M1's texture, so M2–M4 wearing
+     Noise got a texture nobody drew — and the render test used stand-in
+     textures, which cannot see a generate gate at all
+     (LEARNED 2026-09-25; the noise gate itself is in `audit-silent-traps`).
+   - **Storing a running sum in HalfFloat**: compute the step at the largest
+     value it must reach (`2^floor(log2 v) / 1024`) and compare it with the
+     increment; under half the step, the sum parks silently — use Float. An
+     age in seconds stopped at exactly 32.0 with 1/60 s frames, so every
+     Lifetime past ~27 s never ended (LEARNED 2026-09-26).
 3. State one way this fix could still fail — if you can't, stop and rethink
 4. Make the minimal str_replace edit
    - **Replace a NAMED UNIT, never a span between two markers.** Find the
