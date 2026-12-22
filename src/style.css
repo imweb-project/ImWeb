@@ -1418,7 +1418,9 @@ div.param-select .imw-sel-trigger {
     border-color: var(--border-hi);
 }
 .param-opt-btn.active {
-    background: var(--accent-dim);
+    /* The same ground .param-row.active and .geo-btn.active use. On plain
+       --accent-dim the yellow label measured 2.6:1 at 9px; on this, 6.0:1. */
+    background: color-mix(in srgb, var(--accent-dim) 40%, var(--bg-3));
     border-color: var(--accent);
     color: var(--accent);
 }
@@ -1797,7 +1799,7 @@ body.dnd-active::after {
 }
 .cue-btn.active {
     background: var(--accent-dim);
-    color: var(--bg-1);
+    color: var(--bg-0); /* 4.65:1; --bg-1 measured 4.42:1 */
     border-color: var(--accent);
 }
 
@@ -5190,7 +5192,7 @@ body.fullscreen-output #app {
 }
 .vkbd-key:active,
 .vkbd-key.pressed {
-    background: var(--accent-dim);
+    background: color-mix(in srgb, var(--accent-dim) 40%, var(--bg-3));
     color: var(--accent);
     border-color: var(--accent-dim);
 }

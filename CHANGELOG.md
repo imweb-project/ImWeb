@@ -190,6 +190,11 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   - A bank with no map of its own no longer clears the desk when you load it.
 
 ### Fixed
+- **Selected option buttons are easier to read.** The chosen option in a
+  button row (blend modes, LFO shapes) and a pressed key on the virtual
+  keyboard were yellow text on dark yellow, a contrast of 2.6:1. They now sit
+  on the same ground an active row uses, 6.0:1. The active cue slot's number
+  goes from 4.4:1 to 4.65:1.
 - **The Cobra moves cleanly.** Hurry no longer shakes. Going into Coil and
   between Slither and Hurry, it now crawls instead of gliding sideways across
   the floor. Bluff's two strikes flow from wind-up into lunge without a stall.
