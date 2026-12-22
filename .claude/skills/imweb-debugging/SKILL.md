@@ -71,6 +71,22 @@ duplicating it. Never delete one.
    gate, then "difficult to tune" once the gate existed). A number found by
    turning a knob until it looked right is evidence about the system at that
    moment, nothing more (LEARNED.md 2026-09-03).
+5. **Read where a pasted console line comes FROM before debugging what it
+   says.** Every line carries its origin. A "Gamepad Learn is not working"
+   report came with `[SW] fetch failed for http://localhost:4192/…` in it: the
+   owner's tab was on a test port that had been torn down, alive only through
+   the service-worker cache, and on :4173 learn bound first try. Check the
+   port and host in the evidence against what is actually being served
+   (`lsof -nP -iTCP:<port> -sTCP:LISTEN`) before forming any hypothesis
+   (LEARNED.md 2026-09-16).
+6. **Hardware: ask for the readout BEFORE proposing a mechanism, and read the
+   photo the owner already sent.** Once a mechanism is written down with
+   numbers in it, the readout gets read as confirmation instead of evidence.
+   A confident hat-axis explanation for a "weak stick" was wrong; a
+   twelve-second console loop printing axes and pressed buttons showed
+   `mapping: "standard"`, and the pad's MODE LED was lit in a photo posted two
+   messages earlier. Indicators in a photo (LEDs, switch positions, mode
+   labels) are data (LEARNED.md 2026-09-16).
 
 ## One task per prompt — hard rule
 

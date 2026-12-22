@@ -2289,4 +2289,16 @@ export const MUTATIONS = [
     find: '          this.material.emissiveMap = wantEmissiveMap;',
     replace: '          this.material.emissiveMap = wantEmissiveMap;\n          this.material.roughnessMap = wantEmissiveMap;',
   },
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // The warp brush attenuates the increment, not the total (LEARNED 2026-09-22)
+  // ═════════════════════════════════════════════════════════════════════════
+  {
+    name: 'warp brush: saturate the accumulated total with a knee\'d tanh',
+    audit: 'audit-warp-accumulate.mjs',
+    file: 'src/inputs/WarpMapEditor.js',
+    why: 'the compression cancels the step at 0.4656, so a pushed region freezes below the limit — the wall the soft knee was written to remove',
+    find: '  const out    = cur + delta * factor;',
+    replace: '  const out    = Math.sign(next) * (SOFT_KNEE + room * Math.tanh((Math.abs(next) - SOFT_KNEE) / room));',
+  },
 ];

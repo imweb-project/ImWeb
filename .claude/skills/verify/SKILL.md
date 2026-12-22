@@ -439,6 +439,23 @@ HTMLInputElement.prototype.click = orig;
 // the handler awaits file.text(), so the name element updates a tick later
 ```
 
+**Drive the branch the OWNER will hit, not the one that is easiest to reach.**
+When a feature has a type or branch dimension (binding kind, source type,
+provider), enumerate which one the person asking actually uses and make THAT
+the one the check drives. Latch was verified end to end on a gamepad binding,
+because that takes one menu click; the owner's rig has only OSC bindings, the
+one configuration never exercised, and the report said "verified in the page".
+A proxy is acceptable only when the report names which fixture was used
+(LEARNED 2026-09-16).
+
+**Report the SEPARATION between the hypotheses next to the error.** A fixture
+on which both models predict the same value prints PASS and means nothing. A
+left-right symmetric keystone put homography and bilinear exactly 0.0000 apart,
+and the assertion still said "matches homography"; only a horizontal keystone
+separated them (0.2984 vs 0.5100, measured 0.2978). Compute what each
+hypothesis predicts for the fixture FIRST, and treat a small gap as a broken
+test rather than a strong result (LEARNED 2026-09-22).
+
 ## Gestures the automation cannot speak for
 
 Synthetic events model the SEQUENCE faithfully and the DEVICE not at all. Where a
@@ -459,6 +476,53 @@ gesture you do NOT normally use.**
 Do not "fix" this by asking users to turn on secondary click. Ctrl+click and
 two-finger click both work, the guide says so, and a workaround in the docs
 outlives the bug it was written for.
+
+## A run that changed nothing is void
+
+"page errors: []" is not a pass. Driving the Hypercube panel headless failed
+four ways in one session — section folded, workspace closed, the toggle was
+text not a dot, the source menu could not open while hidden — and every run
+printed no errors while the thing under test never happened. After any
+UI-driven step, read back the STATE the action should have changed (the value
+text, the param) and treat an unchanged state as a void run, not a result. A
+`getBoundingClientRect()` of `{h:0}` means the panel is folded and every
+synthetic coordinate is meaningless.
+
+When a panel is hard to reach, test the module instead: a scratch page served
+from the repo with an import map to `node_modules/three` renders the real
+`src/` classes on WebGL2 in seconds (LEARNED 2026-09-18).
+
+## A feature that emits into a chain: measure at the receiver
+
+The sender's own logs cannot show what arrives. OSC feedback read as obviously
+correct in `_flush` and measured 70–90 messages a second at a Flic button that
+had asked for nothing, because every LFO and Random controller reports every
+frame. The number came off the RELAY's log. The hop you own in the middle
+answers both questions at once — is the input arriving, and is the output
+sane — so read it first, and verify the fix on the same hop it was diagnosed
+on (six Random controllers running, nothing bound: 0 messages in 3 seconds)
+(LEARNED 2026-09-16).
+
+## The owner's Brave over AppleScript is an isolated world
+
+`do JavaScript` shares the DOM and NOT the page's globals: `document.title`
+and `querySelector` come back right while every `window.__*` handle is
+undefined. That reads exactly like a stale bundle and is not one. **The tell:
+fresh DOM, absent globals** — a cache serves a consistent old world. Bridge by
+injecting a `<script>` into the page's own world and passing the result back
+through the DOM:
+
+```js
+s.textContent = "document.body.dataset.probe = JSON.stringify(/* … */)";
+document.documentElement.appendChild(s); s.remove();
+// then read document.body.dataset.probe
+```
+
+Inside that script, never name a top-level `var` `top`, `parent`, `self` or
+`name` — they alias read-only window properties. Claude's own browser pane
+reads page globals directly and is the cheaper place to measure; use the
+owner's Brave only when the question is about THEIR session state
+(LEARNED 2026-09-21).
 
 ## Known-good check sequence (Draw features)
 

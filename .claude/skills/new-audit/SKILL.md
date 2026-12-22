@@ -123,6 +123,15 @@ a render-loop expression, a serializer that needs a WebGL context to construct.
   (LEARNED 2026-09-13). Not mechanised on purpose: measured 2026-11-29, 49
   closed multi-argument patterns exist in the audits and nearly all are of the
   legitimate kind.
+- **Wire a test rig through the same door production uses, and say so at the
+  site.** A rig that connects a SUBSET of the app's wiring exempts every
+  behaviour that travels the missing direction. `audit-mapping-pages` called
+  `bridge.setControllerManager(cm)` where main.js calls
+  `ctrl.setOSCBridge(bridge)`, which wires both ways; every bridge → manager
+  check passed for a week, and the first manager → bridge feature went red on
+  correct code. Had that feature come without a check, the rig would have
+  certified it. So when a brand-new check goes red, first ask whether the rig
+  can observe the thing at all (LEARNED 2026-09-16).
 
 ## Wire it up
 
@@ -140,6 +149,15 @@ so a new audit starts guarding those paths the moment it's in the script.
 
 Run it against the broken state — revert the fix, or hand-edit a fixture — and
 confirm it reports the failure. An audit never seen to fail is not evidence.
+
+**Never `git stash` to get the broken state** — it stashes the new audit along
+with the fix, so the "fails on HEAD" run exercises nothing and prints nothing.
+Swap only the SOURCE file: copy it aside, `git show HEAD:path > path`, run,
+copy back, confirm green — and require the red run to print the check BY NAME.
+The mirror trap: a fresh check that fails on correct code because its own
+arithmetic differs from the code's (`(n−1)·2048/n` vs `(n−1)·(2048/n)`, a 1e-6
+tolerance on float32 values). Print both sides before touching the code, and
+assert at the precision of the stored TYPE (LEARNED 2026-09-18).
 
 ```bash
 npm test

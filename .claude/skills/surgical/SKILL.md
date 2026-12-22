@@ -29,8 +29,30 @@ description: Minimal-diff edit workflow for ImWeb — recon with git log and gre
      the skips and SURFACE them — "3 set, 1 clamped, 2 ignored: keyer.soft (no
      such parameter)". A silent skip hid 17 dead ids out of 39 for about a year
      while printing a success count of the survivors (LEARNED 2026-09-13).
+   - **Showing something a second way** (a preview, an overlay, a button
+     beside a panel row): grep for where it is ALREADY drawn or held, and
+     build the new one as a view on that definition, never a second
+     implementation. Five bugs in one session were two copies drifting: two
+     warp previews with opposite axis conventions, a grid rebuilt from four
+     corners while the mesh moved, a button holding its own boolean beside
+     the param. Where a copy is unavoidable, assert the two equal in a test
+     (LEARNED 2026-09-22).
+   - **A function whose return value means "it worked", and any fallback
+     behind it**: read what the return actually CHECKS, and make the fallback
+     fire once on purpose. The output window's `render()` returned `true`
+     unconditionally, so a lost context left the projector black with the CSS
+     fallback never engaging. Same family: a browser call that consumes user
+     activation (`window.open`) silently disarms a permission request made
+     after it — request BEFORE it, in the same gesture (LEARNED 2026-09-22).
 3. State one way this fix could still fail — if you can't, stop and rethink
 4. Make the minimal str_replace edit
+   - **Replace a NAMED UNIT, never a span between two markers.** Find the
+     function by name and consume to its matching brace. A splice from
+     `function buildTanHandles(` to `function applyTransform(` deleted six
+     unrelated functions that lived in the gap; `node --check` and the build
+     both passed, because a missing function is a runtime error. If a splice
+     has gone wrong, restore the file from HEAD and redo it — do not repair
+     it in place (LEARNED 2026-09-22).
 5. Run: node --check <filename>
 6. verdict console / verdict js to verify DOM/logic
    - **Then find the siblings.** Grep for the MECHANISM, not the symptom —
