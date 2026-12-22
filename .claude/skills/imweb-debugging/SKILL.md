@@ -97,6 +97,16 @@ duplicating it. Never delete one.
    suspects looked fine at t = 0 and collapsed at 1 h); use Hoskins' hash12
    where it fails. `grep -rn 43758 src` lists the remaining users, several
    still unmeasured (LEARNED.md 2026-09-25).
+8. **Search every branch for the bug before debugging it.** A fix — and its
+   lesson — on an unmerged branch does not exist for a session on another
+   branch: the SessionStart hook reads LEARNED.md from the CURRENT checkout.
+   The USB-camera fix (`{exact}` deviceId) and its entry sat on `procam-rig`
+   for four days while main still had `ideal`. Seconds to check:
+   `git log --all --oneline -S '<symbol>' -- <file>`, or
+   `git log main..<branch> -- <file>` per open branch. When you find one,
+   `git cherry-pick -x` the fix AND its LEARNED commit together. Corollary:
+   commit a LEARNED entry where main will get it soon
+   (LEARNED.md 2026-10-01).
 
 ## One task per prompt — hard rule
 

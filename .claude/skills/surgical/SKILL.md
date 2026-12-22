@@ -55,6 +55,12 @@ description: Minimal-diff edit workflow for ImWeb — recon with git log and gre
      increment; under half the step, the sum parks silently — use Float. An
      age in seconds stopped at exactly 32.0 with 1/60 s frames, so every
      Lifetime past ~27 s never ended (LEARNED 2026-09-26).
+   - **Answering "does X support Y", or about to add Y**: grep for the CALL
+     of the helper, not its docblock. A comment listing where shared code
+     applies is a claim the code stopped checking — `addSlewRow` was
+     documented "shared by random and lfo" while the call site added it for
+     every controller type, and the stale comment nearly produced a second
+     Slew for Sound (LEARNED 2026-10-01).
 3. State one way this fix could still fail — if you can't, stop and rethink
 4. Make the minimal str_replace edit
    - **Replace a NAMED UNIT, never a span between two markers.** Find the

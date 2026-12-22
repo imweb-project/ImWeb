@@ -547,6 +547,22 @@ Decoration computed per grid cell survives any upsampling as the grid: a
 border baked per cell showed as grey stair-steps at screen resolution. Each
 overlay needs a continuous field of its own, or to go (LEARNED 2026-09-27).
 
+**On a fresh profile, wait for the first-launch import before setting
+anything.** MasterProject lands seconds after boot and REPLACES every value, so
+a probe that sets state early reads the feature as broken (tutorial steps 1–2
+"not applied", 3–5 fine — only timing differed). Wait for the console line
+`[ImWeb] First launch — MasterProject.imweb loaded`, or settle ~12 s. Two
+driver traps from the same run: dispatch synthetic keys on `document.body`,
+not `document` — handlers call `e.target.closest(...)` and `document` has
+none, so the key throws and silently does nothing; and `window.__decks`
+exists before the shortcuts are wired, so retry a shortcut until its effect
+appears (LEARNED 2026-10-01; the app-side fix is in `audit-silent-traps`).
+
+**When a report says a key or gesture broke something, ask the owner to press
+it again before probing.** "Shift+S made the kaleidoscope vanish" was `s` —
+Solo — and one repeat press settled what a param diff across the save could
+not (LEARNED 2026-10-01).
+
 ## A run that changed nothing is void
 
 "page errors: []" is not a pass. Driving the Hypercube panel headless failed

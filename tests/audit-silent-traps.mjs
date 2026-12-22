@@ -1,5 +1,5 @@
 /**
- * Static audit: five fixes whose bug raised NO error, so nothing but a check
+ * Static audit: eight fixes whose bug raised NO error, so nothing but a check
  * would notice them being undone.
  *
  * Each of these shipped broken, looked healthy, and was found by the owner or
@@ -24,6 +24,16 @@
  *      readPixels in the app then fails with GL error 1282. Not called here.
  *   5. Camera choice (2026-09-27). `deviceId: {ideal}` loses to the camera
  *      picked in the browser's own prompt, silently. `exact` is asked first.
+ *   6. Starting points (2026-10-01). On a fresh browser the first-launch
+ *      MasterProject import lands seconds after boot and replaces every
+ *      value, so a starting point or Look loaded before it was silently
+ *      undone. Both loaders wait for bootProject before they ask or write.
+ *   7. Solo marker (2026-10-01). `s` bypasses the whole effects chain; with
+ *      nothing on screen it read as every effect breaking at once. A pill in
+ *      the status bar follows the PARAM, so recall and MIDI show it too.
+ *   8. Wheel on a parameter row (2026-10-01). Unmodified scroll adjusted the
+ *      row under the cursor, so a sideways trackpad swipe moved parameters
+ *      by accident. The handler does nothing without Alt.
  *
  * Known limit: these are source checks. They prove the fix is still written,
  * not that it still works — the behaviour of each was measured in a browser
@@ -107,6 +117,41 @@ check('the first attempt asks for the device with `exact`', firstDevice === 'exa
 check('and an `ideal` attempt follows as the fallback',
   /deviceId:\s*\{\s*exact:[\s\S]*deviceId:\s*\{\s*ideal:/.test(sets),
   'iOS throws on { exact } and an unplugged device must still open something');
+
+// ── 6. Starting points wait for the first-launch import ────────────────────
+// Each loader must await bootProject BEFORE its confirm. Checking only that
+// an await exists would pass one placed after the writes, which fixes nothing.
+for (const [name, anchor] of [
+  ['tutorial starting point', 'loadStart: async (values) => {'],
+  ['Reimagine Look', 'const applyReimagineLook = async (i) => {'],
+]) {
+  const at = main.indexOf(anchor);
+  const body = at < 0 ? '' : main.slice(at, at + 900);
+  const wait = body.indexOf('await bootProject');
+  const ask = body.indexOf('confirm(');
+  check(`the ${name} loader is where this audit expects it`, at >= 0 && main.indexOf(anchor, at + 1) < 0 && ask > 0,
+    `looked for exactly one \`${anchor}\` in main.js with a confirm( inside it`);
+  check(`…and it waits for bootProject before asking or writing`, wait > 0 && ask > 0 && wait < ask,
+    'on a fresh browser — every browser in a workshop — the MasterProject import lands seconds after boot and silently replaces what was just loaded');
+}
+
+// ── 7. Solo shows on screen, driven from the param ─────────────────────────
+const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+check('index.html has the Solo marker', /id="status-solo"/.test(html),
+  'Solo bypasses the whole effects chain; without a marker it reads as every effect breaking at once');
+check('the marker follows output.solo, not the key',
+  /ps\.get\("output\.solo"\)\.onChange\(_syncSolo\)/.test(main),
+  'bound to the `s` key alone, a state recall or MIDI mapping that turns Solo on shows nothing');
+check('and is synced once at boot', /_syncSolo\(ps\.get\("output\.solo"\)\.value\)/.test(main),
+  'a saved project can boot with Solo already on');
+
+// ── 8. Wheel on a parameter row needs Alt ──────────────────────────────────
+const row = code('src/ui/components/ParamRow.js');
+const wheels = row.match(/addEventListener\('wheel'/g) ?? [];
+check('ParamRow has one wheel handler', wheels.length === 1, `found ${wheels.length}`);
+check('its first statement returns without Alt',
+  /addEventListener\('wheel',\s*e\s*=>\s*\{\s*if \(!e\.altKey\) return;/.test(row),
+  'an unmodified scroll that adjusts the row under the cursor turns a sideways trackpad swipe into a parameter change');
 
 if (failures) {
   console.error(`\nFAIL — ${failures} silent-trap check(s). Each guards a fix whose absence raises no error; see the header and docs/LEARNED.md.\n`);
