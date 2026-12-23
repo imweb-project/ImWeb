@@ -1,90 +1,56 @@
-# ImWeb v0.25.0 — Hands On
+# ImWeb v0.32.0 — Alive
 
-*Released 2026-09-16*
+*Released 2026-12-23*
 
-This release is about the things in your hands. OSC remotes, a Flic button and
-any gamepad now bind the way MIDI always has — by touching the control — and
-they share the four mapping pages with it. Buttons can drive a value both ways,
-sticks can push a value and let go of it, and a remote is told where its
-controls are when the page changes. Everything here was tested on a real Flic
-and a real Logitech Cordless RumblePad 2, not only in the test suite.
+This release puts living things into the instrument. Ten procedural creatures
+move in the 3D scene, each with its own skeleton and its own list of movements,
+and can wear any source as a skin. Growth gains lineage and hunger: threads
+carry a small genome, families drift apart, eat the ground bare, starve and
+come back. And the phone in your hand becomes a set of sensors: tilt, shake,
+microphone and a true compass, each a controller for any parameter.
 
-## Learn by touching the control
+## Watch it
 
-- **OSC Learn** — right-click a parameter → **OSC Learn**, press the button or
-  move the fader. Its address binds to that row, so you never type a parameter
-  id into a controller app. ImWeb listens for about a second and binds **the
-  control that moved**, so a layout streaming an accelerometer cannot steal the
-  binding. The badge names the address: `OSC:/flic/1`.
-- **Gamepad Learn** — the same for a pad: right-click → **Gamepad Learn**, then
-  press a button or push a stick. The menu's A/B/X/Y names mean nothing on a pad
-  printed 1–10; learn asks the pad instead. A stick resting slightly off-centre
-  cannot steal the binding.
-- A **PAD** chip in the status bar lights when the browser can see your pad
-  (press a button on it first — browsers hide pads until then) and pulses while
-  learn waits.
+- [**Creatures**](https://github.com/imweb-project/ImWeb/releases/download/v0.32.0/imweb-v0.32-creatures.mp4) (33 s, with sound): creatures in the 3D scene through the Colorizer and feedback. The sound is a live Tape recording read by four playheads.
 
-## PAD IN: what is this button called?
+## Creatures
 
-Under MIDI In in the I/O panel, **PAD IN** shows every control you touch by the
-name its badge will have once mapped — `G:↑`, `G:LX 0.73`, `G:RT 0.40` — and what
-it already drives on the current page. Map without guessing.
+- **Ten animals in the 3D scene.** Octopus, Centipede, Cobra, Cuttlefish, Manta ray, Parotia (bird of paradise), Feather star, Pods, Jellyfish and Peacock spider. Open the 3D workspace → **Creature**, switch it on and pick an **Animal**. It shows wherever 3D Scene is routed, and its shape reaches 3D Depth.
+- **Movements that flow.** Each animal has 8 to 26 movements. Every one loops without a seam, and the animal glides from one into the next. **Creature Advance** plays the list as one piece, picks at random, or stays on one.
+- **Skins.** Soft is the animal's own skin with its colours, markings and fur. Chrome and Glassy replace the surface. **Video** wears any source — the camera, a movie, the draw layer, a mix bus — wrapped so it sticks to the skin as the animal bends. **Skin Tiles** sets how many times the picture repeats.
+- **No pause on a skin change.** Every skin is prepared while the animal loads, so changing skin in mid-performance is instant.
+- **Creature files.** **Export…** saves the animal on screen as a `.imcreature` file: its movements and colours as plain numbers and names. Edit it in a text editor and load it with **Import…**. A creature file holds no code, so one from a stranger is safe to try. A new guide, *Making creatures*, explains how.
+- All the creature controls take LFO, MIDI and OSC like any other row, and Display States save them: a state can recall "Cuttlefish, movement 26, Chrome".
 
-## Buttons that go both ways, sticks that stay
+## Growth: lineage and hunger
 
-- **Latch** — tick it in a badge's popover and each press alternates a
-  continuous parameter between the row's min and max. A Flic, which sends the
-  same message every click, can now drive a value down as well as up. Works the
-  same for OSC, MIDI pads, gamepad buttons and keys. Badge: `⇄`.
-- **Relative sticks** — a stick springs back to centre, so it could only hold a
-  value while you held it. Tick **Relative (push, stays)** and pushing *moves*
-  the value — faster the further you push — and letting go leaves it there.
-  Pushing up raises; **Full range (s)** sets the speed. Badge: `↕`.
+- **Mutation** (Hyphae and Curves). Each growing thread carries a small genome: a colour, a wiggle, a branch rate and, in Curves, a thickness. A fork passes it on with a small random change, so the colony splits into families that drift apart in colour and habit.
+- **Food** (Curves). The ground holds food. A growing thread eats what it crosses and the ground recovers slowly. Around 30–60, growth comes in a boom and a crash; with a fade, faded ground is recolonised in waves.
+- **Families compete.** With Mutation and Food both on, thick threads grow faster and eat more; fine threads are slower, thrifty and bushy. Each dominates at different times.
+- **Look: Fairy rings.** Arcs that sweep outward over fresh ground, starve behind themselves and return when the ground has recovered, coloured by family. The piece keeps living.
+- **Controller: Growth activity.** How much of a colony is growing right now drives any other control: right-click a control → **Growth activity**. Near 1 in a boom, near 0 in a crash.
 
-## Mapping pages for every input
+## ImWeb Remote: the phone as a sensor
 
-The four pages used to hold MIDI only; on a rig with no MIDI they moved and
-changed nothing. Now **MIDI, OSC and gamepad bindings all live on pages**, and
-the settings you give a binding (Latch, Relative, channel) stay with its page.
+- **Tilt.** Hold the new **Tilt** button on the remote and move the device: **Tilt X**, **Tilt Y** and **Compass** are controllers in the right-click menu. It is relative, so pressing Tilt never jumps a parameter. A quick tap latches it on.
+- **Shake** is how hard the device is being moved. **Mic** is the device's microphone level; only the level is sent, no sound leaves the device.
+- **North** is a true compass: the same direction in the room gives the same value every time.
+- The sensors need a secure address. Run `node tools/remote-cert.mjs` once, restart the relay, and follow what it prints.
 
-- **Soft takeover** comes along for the controls that have a position — a MIDI
-  fader or a stick does not jump its parameter after a page switch. Buttons,
-  latched rows, relative sticks and OSC are exempt and act on the first touch.
-- **An OSC remote is told where to be.** On a page switch each learned control
-  is sent its new parameter's position, so a TouchOSC layout repositions itself.
-- The page-step rows are now **Prev Page** and **Next Page** — as "Map Page −"
-  and "Map Page +" they were cut off to the same "Map Page..." in the panel.
+## Also new
 
-## OSC that talks to the right place
+- **Your MIDI map stays when you change Display State.** The map now belongs to the desk: recalling a state changes the look and its LFOs, and leaves every MIDI, OSC and gamepad assignment where it is.
+- **⇧Q / ⇧A / ⇧Z** step the Foreground, Background and Displace source backwards. Suggested by Baldur.
+- **A visit counter** on imweb.image-ine.org (GoatCounter, hosted by Tom Demeyer): opens per day and the referring site only. No cookies, no addresses.
 
-- **Feedback** — ImWeb reports changes back to your remote, batched, and only to
-  what the remote actually talks to: a learned control at its own address. It
-  had been documented but never wired; the first version then sent 70–90
-  messages a second to a Flic that has nothing to display.
-- `/imweb/toggle/<id>` flips a toggle on each press (a Flic could turn one on
-  and never off), and a momentary button fires a trigger once, not twice.
+## Fixed
 
-## Fixes
+- **Selected option buttons are easier to read**: contrast up from 2.6:1 to 6.0:1.
+- **The Cobra moves cleanly**, and its raised hood turns to face the camera.
+- **3D Depth with Transparent Background on** no longer keeps every earlier frame.
 
-- A **gamepad no longer pins** the parameters bound to it — a resting stick held
-  its parameter at 0.5 and overwrote every state recall within a frame.
-- Two parameters bound to **one gamepad button** both respond.
-- The **status bar works on a first launch** — the OSC chip ignored clicks until
-  the startup project had finished loading.
-- A **cleared controller stops showing on its row** after a state recall; the
-  badge used to keep advertising a binding that was gone, which looked exactly
-  like dead hardware.
-- Settings made in the **badge popover stay on their mapping page** instead of
-  vanishing on the next page switch.
-- The manual's OSC address was wrong (`/param/…`); it is `/imweb/<paramId>`.
+---
 
-## Under the hood
-
-"Press acts, release does not" existed five times over and the copies disagreed;
-it is now one rule in `src/controls/controlInput.js` that MIDI, OSC, keyboard and
-gamepad all call. Six new audits — `audit-control-input`, `audit-mapping-pages`,
-`audit-gamepad`, `audit-osc`, `audit-state-recall-badges` and
-`audit-boot-nonblocking` — and the mutation suite catches **155 of 155**
-deliberate breakages, up from 106.
-
-Full detail in [CHANGELOG.md](CHANGELOG.md).
+The live instrument at [imweb.image-ine.org](https://imweb.image-ine.org) is
+updated separately and may lag this release by a few days. Full detail in
+[CHANGELOG.md](https://github.com/imweb-project/ImWeb/blob/main/CHANGELOG.md).

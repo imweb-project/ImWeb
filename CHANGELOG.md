@@ -6,12 +6,14 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 
 ---
 
-## [Unreleased]
+## [0.32.0] — 2026-12-23 — Alive
 
 ### Added
 - **⇧Q / ⇧A / ⇧Z step the layer sources backwards.** Q, A and Z cycle the
   Foreground, Background and Displace source forwards; hold Shift to go back
   one instead of all the way round. Suggested by Baldur.
+- **⌥G steps the canvas mode backwards.** G cycles Camera / Pad / Locked /
+  Draw / Warp forwards; Option+G goes back one. (⇧G stays the guided tour.)
 - **Creatures: Skin Tiles, and no pause when you change skin.** A new row
   under Skin Source, **Skin Tiles**, sets how many times the picture repeats
   across the animal: 1 is one picture spanning it, higher gives smaller

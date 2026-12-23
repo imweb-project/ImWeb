@@ -3,7 +3,7 @@
 ![ImWeb Preview](assets/preview.png)
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Version](https://img.shields.io/badge/version-v0.31.0-brightgreen)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v0.32.0-brightgreen)](CHANGELOG.md)
 [![Tests](https://github.com/imweb-project/ImWeb/actions/workflows/test.yml/badge.svg)](https://github.com/imweb-project/ImWeb/actions/workflows/test.yml)
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-support-7FADF2?logo=opencollective&logoColor=white)](https://opencollective.com/imweb)
 [![Live Demo](https://img.shields.io/badge/demo-live-orange)](https://imweb.image-ine.org)
@@ -24,7 +24,7 @@
 
 ## Contents
 
-[What This Is](#what-this-is) · [Quick Start](#quick-start) · [Features](#features-v0310) · [Keyboard Reference](#keyboard-reference) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [License](#license) · [Support](#support)
+[What This Is](#what-this-is) · [Quick Start](#quick-start) · [Features](#features-v0320) · [Keyboard Reference](#keyboard-reference) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [License](#license) · [Support](#support)
 
 ---
 
@@ -71,7 +71,7 @@ Firefox and Safari supported in WebGL mode with minor limitations.
 
 ---
 
-## Features (v0.31.0)
+## Features (v0.32.0)
 
 ### Input Sources
 
@@ -84,13 +84,14 @@ Firefox and Safari supported in WebGL mode with minor limitations.
 - Color source (HSV solid)
 - Noise source (pixel)
 - 3D scene — all geometry, transforms, material, camera; GLTF/GLB/OBJ/STL import; auto-spin; Cloner (MoGraph InstancedMesh) with Twist/Scatter/Wave/ScaleStep effectors; Blob/Morph vertex displacement; N-D Hypercube engine (4D–12D) with edge/face/instancer rendering; real-time pipeline texture on instancer geometry
+- Creatures — ten procedural animals in the 3D scene (Octopus, Centipede, Cobra, Cuttlefish, Manta ray, Parotia, Feather star, Pods, Jellyfish, Peacock spider), each with its own list of looping movements; Soft, Chrome, Glassy or Video skin from any source; `.imcreature` files to make and share your own
 - Slit scan buffer
 - Draw layer (freehand canvas)
 - Text layer
 - GPU particle system
 - Sequencer buffers ×3 — record and loop any source; variable frame count (4–480 frames)
 - SDF raymarching generator — GPU-raymarched metaballs routable as pipeline source; Sphere/Box/Torus shapes; KIFS fractal folding; camera navigation; domain repetition; surface displacement; luma warp; triplanar video texturing; AO + glow; HSV colour; glass refraction + Fresnel; dedicated texSrc/refractSrc routing
-- Growth — reaction-diffusion and related growth engines (incl. a Neural Cellular Automaton), seeded from Draw or any source; panel in the Draw workspace
+- Growth — reaction-diffusion and related growth engines (incl. a Neural Cellular Automaton), seeded from Draw or any source; panel in the Draw workspace; Mutation and Food give the thread engines families that compete, starve and return
 - Volume — the recorded video history as a block of (x, y, time): orbit it as an object or cut a plane through it
 - Shader Code — the Shader Code (GLSL) shader as a source of its own, reading any source as its input
 - From the Signal — Time Displace, Warp Tape, Slit Scan, Video Delay, RGB Channel Delay and Motion Extraction, each with its own source selector
@@ -236,6 +237,7 @@ Built into the instrument, not beside it — and with no backend: API keys stay 
 | `⇧Q` `⇧A` `⇧Z` | Same, backwards |
 | `T` | Tap tempo |
 | `G` | Cycle canvas mode (Camera / Pad / Locked / Draw / Warp) |
+| `⌥G` | Same, backwards |
 | `I` | Toggle parameter OSD |
 | `U` | Toggle state bar |
 | `?` | Keyboard help overlay |
@@ -321,13 +323,13 @@ ffmpeg -i old.mp4 -c copy -movflags +faststart new.mp4
 
 Recently shipped:
 
+- [x] Alive — ten procedural creatures in the 3D scene with their own movements, skins and creature files; Growth with Mutation, Food and the Fairy rings Look; Growth activity as a controller; Tilt, Shake, Mic and North from the phone in ImWeb Remote; a MIDI map that stays when you change Display State (v0.32)
 - [x] In Play — a Live tab with the Router, Look pads, a Live strip and hover-to-play; ImWeb Remote for phone and iPad; two-way MIDI feedback; a big playable Tape with playheads, Freeze, Stretch, Normalize, Undo Tape and a step sequencer; Explain this on every control; Vectorscope Phosphor Beam; the Colorizer effect (v0.31)
 - [x] Coming Apart — 3D Shatter (pieces, body parts, dust, masks, Looks), Splat World scatter and surface, nine new 3D shapes, SDF Looks, Color 2 gradients, Reimagine (AI) stills with depth, a Photo puppet, a Tutorials track in the guided tour, and pictures in the manual and tour (v0.30)
 - [x] Ways In — a splash with three doors and a tested Start Here bank, an OSD that shows only what you touch, one name per source, a floating ⌘K search, Teletext feeds that load again with weather by city and headlines into the Text layer, and State switches that no longer stall (v0.29)
 - [x] Shader Source — the Shader Code (GLSL) shader as source 35 (seed Growth with it, show it on a layer while it also runs as an effect), mix buses read only by Growth/Motion/Particles/Volume now render, a movable and closable Draw Loops popup (v0.28)
-- [x] Nothing Lost — audio recordings survive Audio Off and travel in the project file, Shader Code (GLSL) with Blend Mode and saved in states, a bank switch keeps an unsaved look, AI set up by pasting a key with Claude 5.5 models (v0.27)
 
-Everything before v0.27 is in [CHANGELOG.md](CHANGELOG.md).
+Everything before v0.28 is in [CHANGELOG.md](CHANGELOG.md).
 
 Next:
 
