@@ -205,6 +205,7 @@ Auto-declared uniforms: `uTexture` `tAudio` (FFT+waveform) `tPrev` (feedback) `u
 | `Q` | Cycle Foreground source — in LAYERS dropdown order |
 | `A` | Cycle Background source — same order |
 | `Z` | Cycle DisplaceSrc source — same order |
+| `⇧Q` `⇧A` `⇧Z` | Same three, stepping backwards |
 | `C` | Capture frame |
 | `K` | Keyer on/off |
 | `B` | Blend on/off |

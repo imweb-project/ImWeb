@@ -9,6 +9,9 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **⇧Q / ⇧A / ⇧Z step the layer sources backwards.** Q, A and Z cycle the
+  Foreground, Background and Displace source forwards; hold Shift to go back
+  one instead of all the way round. Suggested by Baldur.
 - **Creatures: Skin Tiles, and no pause when you change skin.** A new row
   under Skin Source, **Skin Tiles**, sets how many times the picture repeats
   across the animal: 1 is one picture spanning it, higher gives smaller

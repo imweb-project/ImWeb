@@ -233,6 +233,7 @@ Built into the instrument, not beside it — and with no backend: API keys stay 
 | `Q` | Cycle Foreground source |
 | `A` | Cycle Background source |
 | `Z` | Cycle DisplaceSrc source |
+| `⇧Q` `⇧A` `⇧Z` | Same, backwards |
 | `T` | Tap tempo |
 | `G` | Cycle canvas mode (Camera / Pad / Locked / Draw / Warp) |
 | `I` | Toggle parameter OSD |

@@ -3638,6 +3638,7 @@ Click the ⊞ button in any section header to detach it as a floating panel. Dra
 | `Q` | Cycle Foreground source — in the LAYERS dropdown's order |
 | `A` | Cycle Background source — same order |
 | `Z` | Cycle DisplaceSrc — same order |
+| `⇧Q` `⇧A` `⇧Z` | Same three, stepping backwards |
 | `Shift+0–8` | Select a clip on the **Movie A** rack — `Shift+0` is an alias for clip 1, not a ninth slot |
 | `Option+0–8` | Select a clip on the **Movie B** rack — `Option+0` is an alias for clip 1 |
 | `C` | Capture frame to stills buffer |

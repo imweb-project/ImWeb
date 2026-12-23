@@ -10233,17 +10233,19 @@ void main() {
       }
     }
     // q/a/z = cycle FG / BG / DS source, in the LAYERS dropdown's order
-    if (e.key === "q" && !e.metaKey) {
+    // ⇧ steps backwards. Matched on e.key in both cases so Caps Lock still
+    // cycles forwards — direction comes from shiftKey alone.
+    if ((e.key === "q" || e.key === "Q") && !e.metaKey) {
       e.preventDefault();
-      _cycleLayerSource("layer.fg");
+      _cycleLayerSource("layer.fg", e.shiftKey ? -1 : 1);
     }
-    if (e.key === "a" && !e.metaKey) {
+    if ((e.key === "a" || e.key === "A") && !e.metaKey) {
       e.preventDefault();
-      _cycleLayerSource("layer.bg");
+      _cycleLayerSource("layer.bg", e.shiftKey ? -1 : 1);
     }
-    if (e.key === "z" && !e.metaKey) {
+    if ((e.key === "z" || e.key === "Z") && !e.metaKey) {
       e.preventDefault();
-      _cycleLayerSource("layer.ds");
+      _cycleLayerSource("layer.ds", e.shiftKey ? -1 : 1);
     }
     // t = Tap tempo
     if (e.key === "t" && !e.metaKey) {
