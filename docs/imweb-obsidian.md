@@ -16,9 +16,9 @@ tags:
   - person/steina-vasulka
   - type/technical
 created: 2026-03-18
-modified: 2026-05-23
+modified: 2026-12-23
 status: active-development
-phase: v0.8.7
+phase: v0.31.0
 related:
   - "[[Tom Demeyer]]"
   - "[[Steina Vasulka]]"
@@ -62,64 +62,63 @@ The core principle stays intact: **the interface is also the performance**. No e
 
 Both manuals fully extracted and cross-referenced. See [[#Feature delta summary]] below.
 
-## Current status (2026-08-12)
+## Current status (2026-12-23)
 
-**v0.19.0 — "The Second Pair of Hands"**, released 2026-08-10. Build is Vite 8.
-Tom hosts the live instrument at `imweb.image-ine.org`; that deploy is his, not the
-repo's, so a release here does not update it.
+**v0.31.0 — "In Play"**, released 2026-11-23. 39 commits sit on `main` after the
+tag, unreleased. Build is Vite 8. Tom hosts the live instrument at
+`imweb.image-ine.org`; that deploy is his, not the repo's, so a release here does
+not update it.
 
 ### Where the instrument stands
 
-The signal path is complete and coherent end to end: a single append-only source
-list (`SOURCE_DEFS`) feeding three free-routing mix buses, a reorderable effects
-chain, and three layers with per-layer blend and feedback. Every routable source has
-visible UI. The large source editors — 3D, Analog, Draw — sit at top level because
-they are editors, not a taxonomic kind.
+The video signal path is unchanged in shape — one append-only source list
+(`SOURCE_DEFS`), three free-routing mix buses, a reorderable effects chain, three
+layers — but the list has grown to index 37. New since August: Growth, Volume (34),
+Shader Code (35) and Splat World (37) among them.
 
-Around that sit the control and authoring layers: a Live GLSL editor with
-last-good-compile fallback and AI generation, performative warp drawing across three
-surfaces, a 4-slot stroke looper, device motion controllers, MIDI with response
-tables, and seven slew curves. Program → Bank → State persistence throughout.
+Three things are new in kind rather than in number:
+
+- **The audio half exists.** What was a blueprint on 2026-08-12 is a working engine:
+  the Tape with zones, playheads, Freeze and Undo, the Spectral Writer, the corpus
+  index, a step sequencer, and the Vectorscope that draws the sound.
+- **The instrument is played from outside the screen.** MIDI notes and mapping
+  pages, gamepad, OSC with feedback, and ImWeb Remote — a phone or iPad page with
+  the bank's Display States and four pages of twelve controls.
+- **There is a way in for a newcomer.** A Start Here bank, a splash with three ways
+  in, twenty tutorials, pictures in the manual and the tour, and "Explain this" on
+  any parameter.
 
 ### The arc just completed
 
-The v0.16–v0.19 run was about **reach** rather than new signal: getting the
-instrument's existing power under the hands.
+- **v0.20–v0.21** — the other half: audio lands; 1440p/4K output and a UI that
+  survives a 4K monitor.
+- **v0.22–v0.25** — under the hands: movie cues and Bokeh, then MIDI Map Mode and
+  mapping pages, the 3D camera and lighting, then gamepad and OSC to the same rule.
+- **v0.24** — eyes on the output: the AI can see the canvas; Refine, Undo, streaming.
+- **v0.26** — the TimeSpace object: the frame history as a block of video, and
+  Growth as a full family (Frost, Lichen, Mycelium, Curves, Neural).
+- **v0.27–v0.28** — nothing lost: projects open and save by name, audio recordings
+  and the running shader are kept; Shader Code becomes a source.
+- **v0.29** — ways in. **v0.30** — coming apart: Shatter, SDF Looks, nine 3D shapes.
+- **v0.31** — in play: ImWeb Remote, the Live tab, the Tape grown up.
 
-- **v0.16–v0.17** — Motion Extraction and RGB Channel Delay as sources; the effects
-  chain opened up with five new effects and four the codebase already had but had
-  never routed.
-- **v0.18** — the way in. A help menu and guided tour that *points and never sets*,
-  built from one markdown file.
-- **v0.19** — a second pair of hands. `⌘K` parameter search, seven slew curves,
-  LFO rates down to 0.001 Hz. The slow-LFO "stutter" turned out to be step
-  quantization at a healthy 60fps, not a frame-rate problem — the diagnosis mattered
-  more than the fix.
+### Unreleased on `main`
 
-### The audio half — designed today, not built
-
-`docs/ImWeb-Audio-Blueprint.md` settles the architecture for the audio side:
-AudioWorklet as server, RoSa's zone model, a time-domain waveform tape in fixed
-indexed partitions, the spectrogram as a *writer* rather than the tape, corpus
-synthesis as an index, and graphs rather than text executed in the worklet.
-**No code exists.** Six open questions remain, all sizing rather than architecture.
-
-The lineage is deliberate: LiSa and RoSa were Image/ine's siblings at STEIM, so this
-is the other half of the pair rather than an audio feature bolted to a video app.
+Procedural creatures in the 3D scene (Cobra, Jellyfish, Peacock spider and others,
+with creature files to make and share), Growth lineage (Mutation, Food, families
+competing, the Fairy rings Look, a Growth-activity controller), ImWeb Remote
+sensors (Tilt, Shake, Mic, a true compass), and a MIDI map that stays across
+Display States.
 
 ### Known issues
 
 Active, from `KNOWN-ISSUES.md`:
 - One preload clip times out racking, but scans fine
 - `xController` override re-applies the response table (double-shaping)
+- Rutt-Etra stalls while dragging Lines near the top of its range
 - Period values above ~Scale have no visible effect
 - PsrdWarp gradient discontinuity seams at small period values with Gain > 0
 - Textured 3D objects render darker than the 2D background pipeline
-
-Open beyond that: **SDF edge aliasing (#24)** — diagnosis done, fix outstanding —
-an unprofiled stutter in the SDF rework, three unreproduced beta-tester reports
-awaiting follow-up questions, and circular params parked at tag
-`circular-params-parked`.
 
 ### Note on this file
 
@@ -475,15 +474,62 @@ Three-layer system · ExtKey · All displacement modes · MIDI · LFOs · Sound 
 - ✓ Guided tour rewritten from beta-tester notes
 - ✓ Post-release: an audit so a version bump cannot ship without a service worker cache bump; every release back to 0.1.0 titled
 
-### Next — Audio ◻ Designed, not started
-*Blueprint: `docs/ImWeb-Audio-Blueprint.md`. **No code exists.***
-- ◻ AudioWorklet as server, ParameterSystem as client, message protocol between them
-- ◻ RoSa zone model — writers (Recording / Load / Spectral / Synth), readers (Playback)
-- ◻ Time-domain waveform tape · fixed indexed partition slots with opt-in `unsafe` flag
-- ◻ Spectrogram as a **writer** (inverse-transformed once at write time), scale-quantized
-- ◻ Corpus synthesis as an index into the tape, navigated by drawing
-- ◻ Graphs, never text, executed in the worklet — the audio thread has no watchdog
-- ◻ Phase-one generator set: tape reader, noise, oscillator, SVF, saturator, gain
+### v0.20 — The Other Half ✓ Complete
+- ✓ Audio engine: Tape, recording partitions, spectral writer (stereo), corpus index
+- ✓ Audio graph in the signal path display · monitoring switch · master Fade
+- ✓ Mutation harness (`npm run mutate`), CI, pre-push hook, `AGENTS.md` / `GEMINI.md`
+
+### v0.21 — The Resolution ✓ Complete
+- ✓ 1440p and 4K output · UI scale · the second screen receives 1440p/4K (v0.21.1)
+- ✓ The output recorder records the sound too
+
+### v0.22 — Out of Focus ✓ Complete
+- ✓ Bokeh — a lens defocus masked by any source
+- ✓ Movie decks: eight cues, ClipFade, MovieLen, SlideRange, speed −5…5
+- ✓ Recorder writes MP4/H.264 in hardware; independent record resolution
+- ✓ Learned MIDI mappings survive a reload (v0.22.1 fixed the start-up crash it caused)
+
+### v0.23 — Within Reach ✓ Complete
+- ✓ MIDI Map Mode, notes as well as CCs, four mapping pages, incoming-MIDI monitor
+- ✓ 3D camera orbits (Spin Orbit / Elev / Roll); the scene is lit out of the box
+- ✓ `movie.clip` is a parameter; cues carry their clip
+
+### v0.24 — Eyes on the Output ✓ Complete
+- ✓ Canvas vision — the AI can look at the output · Refine mode · Undo · dictation
+- ✓ Shader generation streams; truncation and refusals are reported, not injected
+- ✓ Narrator and Coach speak only on change; Coach suggestions are kept
+
+### v0.25 — Hands On ✓ Complete
+- ✓ Gamepad Learn, relative sticks · OSC Learn and OSC feedback
+- ✓ Latch · one button rule for every input · pages hold every physical binding
+
+### v0.26 — TimeSpace Object ✓ Complete
+- ✓ Volume (source 34): the frame history as a block in (x, y, time) — Slice and Volume
+- ✓ Growth: reaction-diffusion seeded by Draw, then Frost, Lichen, Mycelium, Curves,
+  Neural (a trained cellular automaton), Looks and a live set
+
+### v0.27 – v0.28 — Nothing Lost & Shader Source ✓ Complete
+- ✓ Open project · ⌘S asks for a name · audio recordings saved in the project
+- ✓ The shader is saved in Display States; Blend and Blend Mode
+- ✓ Shader Code as a source (35) · AI setup by pasting a key · 2Disp rate ½ / Full
+
+### v0.29 — Ways In ✓ Complete
+- ✓ Start Here bank · splash with three ways in · "Try This First — 10 minutes"
+- ✓ Text panel on one screen · Teletext feeds · ⌘K and the docs viewer float
+- ✓ State switching no longer drops the frame rate
+
+### v0.30 — Coming Apart ✓ Complete
+- ✓ Shatter: pieces, dust, masks, limb by limb, Looks, one object settling as another
+- ✓ SDF Looks, glass, shadows, smooth edges · nine new 3D shapes · Color 2 gradients
+- ✓ Splat World: solid surface, scatter, dissolve · pictures in the manual and tour
+
+### v0.31 — In Play ✓ Complete
+- ✓ ImWeb Remote · MIDI feedback · the Live tab (Look pads, Live strip, Router)
+- ✓ Tape: playheads, Freeze, Undo, big Tape, zones played on the Tape, Stretch, Normalize
+- ✓ Step Sequencer · Vectorscope Phosphor Beam · Explain this
+
+### Next ◻
+- ◻ v0.32 release — carries the 39 unreleased commits; first Zenodo DOI
 
 ### Open ◻
 - ◻ SDF edge aliasing (#24) — diagnosis done, fix outstanding
@@ -547,6 +593,91 @@ Claude Code for editing, Gemini for docs, OpenCode for cheap recon.
 > accurate. **The original prose is gone** — these entries are summaries, not the
 > notes that were written at the time. Entries below 2026-06-10 are original.
 
+> **Entries 2026-08-15 → 2026-12-23 were written on 2026-12-23** from
+> `CHANGELOG.md` and release tags, in one pass. They are summaries of what shipped,
+> not notes from the day.
+
+## 2026-12-23 — Unreleased on main (after v0.31.0)
+
+**Commits:** 39 after `v0.31.0`
+**Version:** unreleased
+
+- **Creatures.** Procedural animals in the 3D scene, with creature files to make,
+  save and share. Jellyfish and Peacock spider added; the Cobra moves cleanly; Skin
+  Tiles, and every skin prepared at load so a change mid-performance does not pause.
+- **Growth lineage.** Mutation (Hyphae and Curves), Food as an energy budget,
+  families competing for it, the Fairy rings Look, and Growth activity as a controller.
+- **ImWeb Remote sensors.** Tilt, Shake, Mic, and North — a true compass.
+- **Small but felt:** ⇧Q / ⇧A / ⇧Z step layer sources backwards (Baldur's suggestion);
+  the MIDI map stays when the Display State changes; a visit counter.
+
+## 2026-11-23 — v0.31.0 In Play
+
+**Commits:** 6926a62 (tag)
+**Version:** v0.31.0
+
+- **ImWeb Remote** — a page in Safari on a phone or iPad over the OSC relay: Display
+  States as tiles, four pages of twelve controls placed by right-click in ImWeb.
+  The layout is made in ImWeb only, never on the phone.
+- **Feedback out.** MIDI feedback; OSC feedback reports where a control was *set*,
+  not where it is gliding.
+- **The Live tab** — Look pads, Live strip, Router, wide controls, hover to play.
+- **The Tape grows up** — playheads (and three more), Freeze, Undo, a big Tape,
+  zones played on the Tape, Stretch, Normalize. Spectral Writer gains 26 scales,
+  Slow × and Tilt. A Step Sequencer.
+- **Vectorscope** — Phosphor Beam, Spin, Look. **Explain this** on any parameter.
+
+## 2026-11-18 — v0.30.0 Coming Apart
+
+**Version:** v0.30.0
+
+- **Shatter.** The 3D object comes apart: in pieces, to dust, by a picture's mask,
+  a figure limb by limb, Shatter Looks, one object settling as another. Splat World
+  can scatter, dissolve, and draw a solid surface.
+- **SDF** — Looks, shapes that differ and blend and cast shadows, glass you can see
+  through, smooth edges. **Nine new 3D shapes.** Color 2 gradients.
+- **Pictures** in the manual (18) and in 24 tour steps.
+- Fixed a run of audio lifecycle bugs: the microphone never released, Audio On
+  failing until reload, Tape length changed while running.
+
+## 2026-10-31 — v0.29.0 Ways In
+
+**Version:** v0.29.0
+
+- **For the newcomer:** Start Here bank, a splash with three ways in, "Try This
+  First — 10 minutes", a tour that points at panels that exist.
+- Text panel is one screen instead of four; Teletext headlines, weather by city,
+  northern lights and solar activity.
+- ⌘K search and the docs viewer are floating windows. One name per source.
+- **Fixed:** switching States dropped the frame rate, sometimes for seconds;
+  opening a project multiplied its banks.
+
+## 2026-10-21 — v0.27.0 Nothing Lost, then v0.28.0 Shader Source
+
+**Version:** v0.27.0 → v0.28.0 (same day)
+
+- **Nothing lost.** 📂 Open project; ⌘S asks for a name; audio recordings survive
+  Audio Off and are saved in the project; switching banks keeps an unsaved look.
+- Live GLSL becomes **Shader Code (GLSL)**: Blend, Blend Mode, and the shader is
+  saved in Display States.
+- AI setup by pasting a key; current models and prices across providers.
+- **v0.28 — Shader Code as a source (35).** One compiled material, two uses a
+  frame; double-buffered like the mix buses, so a self-read sees last frame.
+  A bus read only by Growth, Motion, Particles or Volume now renders.
+
+## 2026-10-09 — v0.26.0 TimeSpace Object
+
+**Version:** v0.26.0
+
+- **Volume (source 34)** — the Time Displace ring read as a block of video in
+  (x, y, time). *Slice* cuts an arbitrary plane through it; *Volume* ray-marches it
+  with an orbit camera. Its own recording, Freeze, Rec speed, keyed as a sculpture.
+- **Growth** — from reaction-diffusion seeded by Draw to a family: Frost, Lichen
+  (and the Lichen timelapse Look), Mycelium, Curves, and Neural, a trained Neural
+  Cellular Automaton with a second model, "Crust". The panel was rebuilt around
+  Looks and a live set.
+- Noise that degraded over a session: three sin hashes replaced.
+
 ## 2026-09-24/25 — The animation instrument: takes, loops, choreography
 
 **Commits:** 536e030 → 3bcac4c (18 commits), plus 00db4fd / abf323c (docs, .gitignore)
@@ -572,6 +703,64 @@ Claude Code for editing, Gemini for docs, OpenCode for cheap recon.
 - **Not in ImWeb:** `.pz3` (a Poser scene referencing runtime geometry) — export from
   Poser as COLLADA. **Noted for a future session:** BVH motion import and recording
   people's movements in the space; owner is installing Daz Studio and Blender for it.
+
+## 2026-09-16 — v0.25.0 Hands On
+
+**Version:** v0.25.0
+
+- Gamepad Learn, relative sticks, every standard button assignable, a PAD IN monitor.
+- OSC Learn and OSC feedback, sent only to what the controller talks to.
+- **Latch**; one button rule for every input; mapping pages hold every physical
+  binding, not just MIDI.
+
+## 2026-09-14 — v0.24.0 Eyes on the Output
+
+**Version:** v0.24.0
+
+- **Canvas vision** — the AI can look at the output; Refine with vision.
+- AI Shader: Refine mode, Undo, dictation, streaming. Truncated shaders and
+  refusals are detected and reported instead of injected.
+- The State Generator reaches the whole instrument again. Narrator and Coach speak
+  only when something has changed; Coach suggestions are kept.
+- `tools/osc-relay.mjs` arrives.
+
+## 2026-09-10 — v0.23.0 Within Reach
+
+**Version:** v0.23.0
+
+- **MIDI Map Mode** — a latching learn, so a desk maps in one pass. Notes accepted,
+  four mapping pages, sequential option learn, an incoming-MIDI monitor.
+- **3D** — the camera orbits, Elevation goes over the top, the scene is lit out of
+  the box, textures no longer darken the object, displacement follows the
+  texture's own UVs.
+- `movie.clip` becomes a parameter; a cue carries its clip.
+
+## 2026-08-30/31 — v0.22.0 Out of Focus, then v0.22.1
+
+**Version:** v0.22.0 → v0.22.1
+
+- **Bokeh** — a lens defocus in Effects › Optics, masked by any routable source.
+- Movie decks: eight cue slots, ClipFade, MovieLen, SlideRange, speed −5…5.
+  Playback Zone: eight region cues and a fader.
+- Recorder: MP4/H.264 in hardware, bitrate by frame size, independent resolution;
+  recording no longer slows the longer you use it.
+- **v0.22.1** — v0.22.0 failed to start for anyone with saved MIDI mappings: a
+  `ReferenceError` reached only when a mapping was actually restored. A fresh
+  install, the tests and every audit were clean.
+
+## 2026-08-15 — v0.20.0 The Other Half, v0.21.0 The Resolution, v0.21.1
+
+**Commits:** 0304d7f (tag v0.20.0)
+**Version:** v0.20.0 → v0.21.1 (same day)
+
+- **The audio half is built.** Three days after the blueprint: the Tape and its
+  partitions, the spectral writer (in stereo), the corpus index, a monitoring
+  switch, the audio graph in the signal path display.
+- Process: the mutation harness is committed, CI and a pre-push hook, promotion
+  pressure on the lessons log, `AGENTS.md` and `GEMINI.md`.
+- **v0.21** — 1440p and 4K output, UI scale, the recorder records sound; a display
+  change no longer quadruples the cost of every frame.
+- **v0.21.1** — the second screen receives 1440p and 4K.
 
 ## 2026-08-12 — Audio blueprint; knowledge base lost and re-tracked
 
