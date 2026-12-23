@@ -321,31 +321,13 @@ ffmpeg -i old.mp4 -c copy -movflags +faststart new.mp4
 
 Recently shipped:
 
-- [x] TimeSpace Object — Volume (video history as a block you slice and orbit), Growth incl. a Neural Cellular Automaton, four animated 3D models, Noise rebuilt as stages, Mesh Curve projection mapping, Hypercube overhaul (v0.26)
-- [x] Nothing Lost — audio recordings survive Audio Off and travel in the project file, Shader Code (GLSL) with Blend Mode and saved in states, a bank switch keeps an unsaved look, AI set up by pasting a key with Claude 5.5 models (v0.27)
-- [x] Shader Source — the Shader Code (GLSL) shader as source 35 (seed Growth with it, show it on a layer while it also runs as an effect), mix buses read only by Growth/Motion/Particles/Volume now render, a movable and closable Draw Loops popup (v0.28)
-- [x] Ways In — a splash with three doors and a tested Start Here bank, an OSD that shows only what you touch, one name per source, a floating ⌘K search, Teletext feeds that load again with weather by city and headlines into the Text layer, and State switches that no longer stall (v0.29)
 - [x] In Play — a Live tab with the Router, Look pads, a Live strip and hover-to-play; ImWeb Remote for phone and iPad; two-way MIDI feedback; a big playable Tape with playheads, Freeze, Stretch, Normalize, Undo Tape and a step sequencer; Explain this on every control; Vectorscope Phosphor Beam; the Colorizer effect (v0.31)
 - [x] Coming Apart — 3D Shatter (pieces, body parts, dust, masks, Looks), Splat World scatter and surface, nine new 3D shapes, SDF Looks, Color 2 gradients, Reimagine (AI) stills with depth, a Photo puppet, a Tutorials track in the guided tour, and pictures in the manual and tour (v0.30)
-- [x] Hands on — OSC and Gamepad Learn, Latch, relative sticks, mapping pages for every physical input, PAD IN (v0.25)
-- [x] AI that can see — canvas vision, streaming shader generation, Refine mode, whole-instrument State Generator, token meter (v0.24)
-- [x] Text layer, playable 3D orbit camera, MIDI mapping pages with soft takeover (v0.23)
-- [x] Depth of field and bokeh (v0.22)
-- [x] Audio engine — tape, spectral writer, corpus navigation, granular playback (v0.20)
-- [x] Touch instrument — gesture arbitration, responsive layout, iPad-sized targets (v0.10–v0.11)
-- [x] Dual-deck video and mix buses (v0.12–v0.13)
-- [x] Live GLSL editor — CodeMirror, AI shader generation, last-good compile fallback (v0.13)
-- [x] Performative warp drawing — draw the displacement map on the output (v0.13)
-- [x] Movie Library — unlimited catalogue, two racks (v0.14)
-- [x] Spacetime — shared frame history, a source on every temporal engine (v0.15)
-- [x] Rutt-Etra Scan Processor — seven surfaces, phosphor decay, temporal slew (v0.15)
-- [x] SDF field renderer — thirteen shapes, orbit camera, two-stop glow (v0.15)
-- [x] Motion Extraction — a matte of what moves, into the keyer's own key source (v0.16)
-- [x] RGB Channel Delay — per-channel time offset over the existing delay ring (v0.16)
-- [x] Guided tour — three tracks, parsed live from `docs/ImWeb-Guide.md` (v0.18)
-- [x] Seven slew curves in two declared families, and 0.001 Hz modulation (v0.19)
-- [x] Controller menus reachable by Ctrl+click, on any trackpad (v0.19)
-- [x] iPad soak test of the dual-deck engine on real hardware (closed 2026-08-04)
+- [x] Ways In — a splash with three doors and a tested Start Here bank, an OSD that shows only what you touch, one name per source, a floating ⌘K search, Teletext feeds that load again with weather by city and headlines into the Text layer, and State switches that no longer stall (v0.29)
+- [x] Shader Source — the Shader Code (GLSL) shader as source 35 (seed Growth with it, show it on a layer while it also runs as an effect), mix buses read only by Growth/Motion/Particles/Volume now render, a movable and closable Draw Loops popup (v0.28)
+- [x] Nothing Lost — audio recordings survive Audio Off and travel in the project file, Shader Code (GLSL) with Blend Mode and saved in states, a bank switch keeps an unsaved look, AI set up by pasting a key with Claude 5.5 models (v0.27)
+
+Everything before v0.27 is in [CHANGELOG.md](CHANGELOG.md).
 
 Next:
 

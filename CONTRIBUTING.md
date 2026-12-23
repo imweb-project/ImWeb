@@ -4,7 +4,7 @@ Thank you for your interest in contributing to ImWeb!
 
 ## Code of Conduct
 
-Please be respectful and professional in all interactions.
+Please be respectful and professional in all interactions. See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## How Can I Contribute?
 
