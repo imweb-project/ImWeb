@@ -10223,11 +10223,16 @@ void main() {
     // equivalent of the 3-finger tap: trackpads never deliver 3-finger
     // gestures to the browser (macOS consumes them), so a key is the only
     // desktop path. Same OSD flash as the touch cycle.
-    if (e.key === "g" && !e.metaKey) {
+    // ⌥G steps backwards (⇧G is the guided tour). Matched on e.code because
+    // macOS turns ⌥G into "©", which also slips past the keylock regex above
+    // — hence the explicit isLocked test.
+    const gBack = e.altKey && e.code === "KeyG" && !e.shiftKey && !isLocked;
+    if ((e.key === "g" || gBack) && !e.metaKey) {
       e.preventDefault();
       const p = ps.get("touch.mode");
       if (p) {
-        const next = (p.value + 1) % (p.options?.length ?? 3);
+        const n = p.options?.length ?? 3;
+        const next = (p.value + (gBack ? n - 1 : 1)) % n;
         ps.set("touch.mode", next);
         showModeOSD(`MODE: ${p.options?.[next] ?? next}`);
       }

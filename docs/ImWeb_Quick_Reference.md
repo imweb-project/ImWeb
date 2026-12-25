@@ -214,6 +214,7 @@ Auto-declared uniforms: `uTexture` `tAudio` (FFT+waveform) `tPrev` (feedback) `u
 | `X` | External key toggle |
 | `T` | Tap tempo |
 | `G` | Cycle canvas mode (Camera / Pad / Locked / Draw / Warp) |
+| `⌥G` | Same, backwards |
 | `I` | Parameter OSD on/off |
 | `U` | State bar show/hide |
 

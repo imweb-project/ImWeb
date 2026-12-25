@@ -3625,6 +3625,7 @@ Click the ⊞ button in any section header to detach it as a floating panel. Dra
 | `I` | Parameter OSD on/off (feedback text over the canvas) |
 | `U` | State bar show/hide (canvas reclaims the strip) |
 | `G` | Cycle canvas interaction mode (Camera / Pad / Locked / Draw / Warp) |
+| `⌥G` | Same, backwards |
 | `F` | Fullscreen (double-clicking the canvas does the same) |
 | `Shift+V` | Output spy toggle |
 | `D` | Debug overlay |
