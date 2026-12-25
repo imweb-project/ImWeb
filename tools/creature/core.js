@@ -47,7 +47,7 @@ export function imwebFill(ambient) {
   const k = ambient / 0.4, of = hex => [16, 8, 0].map(b => k * (1.1 * lin((hex >> b) & 255) - 0.4));
   return [of(0xfff1e0), of(0x2a3f5f)];
 }
-export const CREATURES = ['jelly', 'octopus', 'centipede', 'spider', 'snake', 'cuttlefish', 'manta', 'paradise', 'featherstar', 'pods'];
+export const CREATURES = ['jelly', 'octopus', 'centipede', 'spider', 'snake', 'cuttlefish', 'manta', 'paradise', 'featherstar', 'pods', 'tarsier', 'platypus', 'glaucus'];
 
 export function segmentState(def, i) {
   return { ...def.DEFAULT, ...def.SEGMENTS[i].s };

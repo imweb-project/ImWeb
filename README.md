@@ -84,7 +84,7 @@ Firefox and Safari supported in WebGL mode with minor limitations.
 - Color source (HSV solid)
 - Noise source (pixel)
 - 3D scene — all geometry, transforms, material, camera; GLTF/GLB/OBJ/STL import; auto-spin; Cloner (MoGraph InstancedMesh) with Twist/Scatter/Wave/ScaleStep effectors; Blob/Morph vertex displacement; N-D Hypercube engine (4D–12D) with edge/face/instancer rendering; real-time pipeline texture on instancer geometry
-- Creatures — ten procedural animals in the 3D scene (Octopus, Centipede, Cobra, Cuttlefish, Manta ray, Parotia, Feather star, Pods, Jellyfish, Peacock spider), each with its own list of looping movements; Soft, Chrome, Glassy or Video skin from any source; `.imcreature` files to make and share your own
+- Creatures — thirteen procedural animals in the 3D scene (Octopus, Centipede, Cobra, Cuttlefish, Manta ray, Parotia, Feather star, Pods, Jellyfish, Peacock spider, Platypus, Glaucus, Tarsier), each with its own list of looping movements; Soft, Chrome, Glassy or Video skin from any source; `.imcreature` files to make and share your own
 - Slit scan buffer
 - Draw layer (freehand canvas)
 - Text layer

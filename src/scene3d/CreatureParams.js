@@ -65,6 +65,12 @@ export const CREATURE_KINDS = [
     'Flinch', 'Recoil', 'Spiral', 'Bloom', 'Fountain'] },
   { key: 'spider', label: 'Peacock spider', moves: ['Still', 'Groom', 'Peer', 'Walk', 'Jump', 'Stalk', 'Pounce', 'Freeze', 'Threat', 'Retreat',
     'Semaphore', 'Raise fan', 'Flick', 'Fan wag', 'Shuffle', 'Rock', 'Bounce', 'Rumble', 'Dance'] },
+  { key: 'platypus', label: 'Platypus', moves: ['Rest', 'Curl', 'Groom', 'Walk', 'Scurry', 'Explore', 'Dig', 'Float', 'Swim', 'Dive',
+    'Forage', 'Chew', 'Glide', 'Roll', 'Startle', 'Alert'] },
+  { key: 'glaucus', label: 'Glaucus', moves: ['Float', 'Drift', 'Swell', 'Slack', 'Scull', 'Paddle', 'Wriggle', 'Dive', 'Fan', 'Ripple',
+    'Twirl', 'Feed', 'Ball', 'Flip'] },
+  { key: 'tarsier', label: 'Tarsier', moves: ['Cling', 'Doze', 'Stir', 'Groom', 'Listen', 'Look round', 'Owl', 'Scan', 'Peer', 'Climb',
+    'Circle', 'Leap', 'Bound', 'Stalk', 'Snatch', 'Eat', 'Freeze'] },
 ];
 
 /** creature.advance, as the engine names them (tools/creature/engine.js step). */

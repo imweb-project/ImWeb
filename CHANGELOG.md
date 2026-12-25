@@ -9,6 +9,33 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Tarsier.** A new animal in the 3D scene's **Creature** section: a small
+  furred body clinging upright to a bamboo stem, a round head with two huge
+  amber eyes, thin ears that turn on their own, long hind legs, fingers and
+  toes with pads that wrap the stem, and a long bare tail propped against it.
+  Seventeen movements — Cling, Doze, Stir and Groom at rest; Listen, Look
+  round, Owl (the head turns right round to look behind), Scan and Peer;
+  Climb, Circle, Leap and Bound (it springs to the second stem, turns in the
+  air and lands feet first); Stalk, Snatch and Eat; Freeze. Hands and feet
+  hold their places on the stem while the body moves; the pupils open and
+  close with what it is doing.
+- **Glaucus (the blue dragon).** A new animal in the 3D scene's **Creature**
+  section: *Glaucus atlanticus*, the sea slug that floats belly up at the
+  surface of the open ocean. A flattened body with a long tail, three pairs of
+  arms, and on each a fan of fingers (cerata) in one row, long and short
+  mixed; the sole blue and silver with a navy stripe down each side, the
+  fingers deep blue to indigo points, everything turned to the deep silver.
+  Fourteen movements — Float, Drift, Swell and Slack at the surface; Scull,
+  Paddle, Wriggle and Dive; Fan, Ripple and Twirl; Feed; Ball (it curls up,
+  arms folded and fans shut) and Flip (it rolls over and shows its silver
+  back). The fingers trail every stroke of the arms and lag behind the swell,
+  as things do in water.
+- **Platypus.** A new animal in the 3D scene's **Creature** section: a
+  low furred body on a spine that bends, a leathery bill that opens, a flat
+  tail, webbed feet. Sixteen movements — Rest, Curl, Groom, Walk, Scurry,
+  Explore, Dig on land; Float, Swim, Dive, Glide, Roll in the water; Forage
+  and Chew; Startle and Alert. On land its feet hold their places on the
+  ground; in the water the front feet row in turn with the webs spread.
 - **⌥G steps the canvas mode backwards.** G cycles Camera / Pad / Locked /
   Draw / Warp forwards; Option+G goes back one. (⇧G stays the guided tour.)
 - **A project carries its custom creature.** An imported `.imcreature` used

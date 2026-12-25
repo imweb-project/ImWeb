@@ -944,7 +944,12 @@ all assemble again when **Shatter** returns to 0. Panel: **3D Scene** workspace
 A moving animal in the 3D scene: an Octopus, a Centipede, a Cobra, a
 Cuttlefish, a Manta ray, a Parotia (bird of paradise), a Feather star, Pods
 (a string of swelling, many-eyed balls whose hair is simulated live), a
-Jellyfish or a Peacock spider (which raises its patterned fan to dance). Each
+Jellyfish, a Peacock spider (which raises its patterned fan to dance), a
+Platypus (furred, with a duck's bill and webbed feet; it walks and digs on
+land and rows itself along under water), a
+Glaucus (the blue dragon, a sea slug that floats belly up at the surface,
+fans of blue fingers spread) or a Tarsier (huge-eyed, clinging to a bamboo
+stem and leaping to the next). Each
 has its own skeleton and its own list of movements. Every movement loops
 without a seam, and the animal glides from one movement into the next over one
 loop, so the whole list plays as one continuous piece. Panel: **3D Scene**

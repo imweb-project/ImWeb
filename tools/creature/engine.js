@@ -384,7 +384,10 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
         const Sk = g.attributes.aSk; sk.push(Sk ? Sk.getX(vi) : 0, Sk ? Sk.getY(vi) : -1);   // a view's own surface coords, if it has them
         const E = g.attributes.aEye; eyeA.push(E ? E.getX(vi) : 0, E ? E.getY(vi) : 0, E ? E.getZ(vi) : 0);
         const Tn = g.attributes.aTint; tint.push(Tn ? Tn.getX(vi) : 1, Tn ? Tn.getY(vi) : 1, Tn ? Tn.getZ(vi) : 1);
-        axisP.push(x, y, z); strA.push(0, 0, 0, 0);   // not a chain tube: no stretch, no thinning
+        // Not a chain tube: no stretch, no thinning. A view's surface may still say which way its coat
+        // lies (aStr: a bind-space direction, w 0) — fur combs along it and `lay` draws its hairs out
+        // along it, as on a limb. Only on bones that never stretch (len and bl stay 1).
+        const St = g.attributes.aStr; axisP.push(x, y, z); strA.push(St ? St.getX(vi) : 0, St ? St.getY(vi) : 0, St ? St.getZ(vi) : 0, 0);
         const Al = g.attributes.aAlpha; alphaA.push(Al ? Al.getX(vi) : 1);
         const Cu = g.attributes.aCustom; customA.push(Cu ? Cu.getX(vi) : 0, Cu ? Cu.getY(vi) : 0, Cu ? Cu.getZ(vi) : 0, Cu ? Cu.getW(vi) : 0);
         const Fu = g.attributes.aFur; furA.push(Fu ? Fu.getX(vi) : 0, Fu ? Fu.getY(vi) : 0, Fu ? Fu.getZ(vi) : 0, Fu ? Fu.getW(vi) : 0);
