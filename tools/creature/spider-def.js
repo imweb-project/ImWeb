@@ -66,9 +66,24 @@ const limbFx = (c, kind) => { const q = 1 - c.r1 / c.r0; return { ...c, custom: 
 const LEG_FUR = { len: 0.035, dens: 0.1, tip: 0.3, freq: 100 };
 const FLAG_FUR = u => u > 0.85 ? { len: 0.05, dens: 0.3, tip: 0.5, freq: 110 }
   : u > 0.63 ? { len: 0.07, dens: 0.35, tip: 0, freq: 110 } : LEG_FUR;
+// The leg's profile (engine `shape`: a multiplier on the tube's straight taper, by bind u). The six
+// bind articles are equal and the pose stretches them by BL, which also thickens the short ones
+// (1/√BL): left alone, that made the patella the fattest article and the femur a thin one — the
+// reverse of a spider's leg. Each article's multiplier undoes that and sets its real thickness: a
+// stout coxa, the femur thickest and swelling in its middle, then thinner article by article to a
+// fine tarsus. Leg III stays thick to its end (the black brush and the white tip sit there).
+const LEG_SHAPE = [0.67, 1.43, 0.83, 1.24, 1.0, 0.79], FLAG_SHAPE = [0.66, 1.36, 0.74, 1.09, 1.11, 0.81];
+const legShape = W => u => {
+  const x = Math.min(5.9999, u * 6), i = Math.floor(x), f = x - i;
+  const sm = t => t * t * (3 - 2 * t);
+  // an article's own value through its middle, eased into its neighbours' across each joint
+  const w = f < 0.2 && i > 0 ? W[i - 1] + (W[i] - W[i - 1]) * (0.5 + 0.5 * sm(f / 0.2))
+    : f > 0.8 && i < 5 ? W[i] + (W[i + 1] - W[i]) * 0.5 * sm((f - 0.8) / 0.2) : W[i];
+  return w * (i === 1 ? 1 + 0.1 * Math.sin(Math.PI * f) : 1) * (i === 5 ? 1 - 0.25 * sm(Math.max(0, (f - 0.6) / 0.4)) : 1);
+};
 const leg = (p, o) => limbFx({ group: 'leg ' + ['I', 'II', 'III', 'IV'][p], count: 2, bones: 6, length: LEGLEN[p], decay: 1, stiff: 4,
-  on: { chain: 0, bone: () => 0 }, rs: 10, rings: 60, art: 6, pinch: 0.14, dark: 0.06, tint: 0xffffff, tipTint: 0xffffff,
-  fur: p === 2 ? FLAG_FUR : LEG_FUR, ...o }, p === 2 ? 2 : 1);
+  on: { chain: 0, bone: () => 0 }, rs: 10, rings: 60, art: 6, pinch: 0.2, dark: 0.1, tint: 0xffffff, tipTint: 0xffffff,
+  shape: legShape(p === 2 ? FLAG_SHAPE : LEG_SHAPE), fur: p === 2 ? FLAG_FUR : LEG_FUR, ...o }, p === 2 ? 2 : 1);
 export const CHAINS = [
   { group: 'body', count: 1, bones: 1, length: LC, r0: 0.3, r1: 0.3, rs: 8, decay: 1, tube: false, stiff: 3 },
   // Pedicel (the waist) + abdomen, from the back of the carapace, raised above its axis.

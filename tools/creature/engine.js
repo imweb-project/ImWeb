@@ -59,7 +59,7 @@ vec4 boneX(float i) { return texelFetch(uBoneX, ivec2(int(i + 0.5), 0), 0); }\n`
 // The cells live on the bind skin, so every strand is a column through all shells and stays put as
 // the skin bends, stretches and twists. The creature's own skinFx.glsl runs on the fur too (banded
 // hair on banded legs). Roots are shaded darker, tips lighter. Soft skin only.
-const FUR_V = `attribute vec4 aFur;\nuniform float uShell, uShells, uDroop, uGrav;\nvarying vec4 vFur;\nvarying float vShellF;\nvarying vec3 vBindN;\n`;
+const FUR_V = `attribute vec4 aFur;\nuniform float uShell, uShells, uDroop, uGrav;\nvarying vec4 vFur;\nvarying float vShellF;\nvarying vec3 vBindN;\nvarying vec3 vComb;\n`;
 const RINGS_PER_SEG = 3;
 
 // THREE: the host's three.js. def, view: the creature's two modules (def, and the view's VIEW).
@@ -80,6 +80,7 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
   let envUsed = null;
   const env = () => (envUsed ??= typeof envMap === 'function' ? envMap() : envMap);
   const made = m => { onMaterial?.(m); return m; };
+  const fillSky = new THREE.Vector3(), fillGround = new THREE.Vector3();   // the host's fill light (setFill)
   const videoBox = new THREE.Vector4(0, 0, 0, 1);   // bind-space centre and 1 / size of the skin (filled once it is built)
   function patchVertex(sh) {
     sh.uniforms.uBoneX = { value: boneTex };
@@ -107,10 +108,10 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
 
   function patchFur(sh, k, n) {
     Object.assign(sh.uniforms, { uShell: { value: k }, uShells: { value: n }, uDroop: { value: view.fur?.droop ?? 0.35 },
-      uGrav: { value: view.fur?.gravity ?? 0.2 }, uFurFreq: { value: view.fur?.freq ?? 60 } });
+      uGrav: { value: view.fur?.gravity ?? 0.2 }, uFurFreq: { value: view.fur?.freq ?? 60 }, uFurLay: { value: view.fur?.lay ?? 0 } });
     sh.vertexShader = FUR_V + sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vFur = aFur; vShellF = uShell / uShells; vBindN = normal;`)
+  vFur = aFur; vShellF = uShell / uShells; vBindN = normal; vComb = aStr.xyz;`)
       .replace('#include <displacementmap_vertex>', `#include <displacementmap_vertex>
   {
     float f = uShell / uShells;
@@ -118,14 +119,21 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
     vec3 comb = dot( skinAxis, skinAxis ) > 1e-8 ? normalize( skinAxis ) : vec3( 0.0 );
     transformed += aFur.x * ( normalize( objectNormal ) * f + ( comb * uDroop + down * uGrav ) * f * f );
   }`);
-    sh.fragmentShader = 'uniform float uFurFreq;\nvarying vec4 vFur;\nvarying float vShellF;\nvarying vec3 vBindN;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uFurFreq, uFurLay;\nvarying vec4 vFur;\nvarying float vShellF;\nvarying vec3 vBindN;\nvarying vec3 vComb;\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   {
     if ( vFur.x <= 0.0 ) discard;
-    vec3 q = vBind * ( vFur.w > 0.0 ? vFur.w : uFurFreq ), ci = floor( q );
+    vec3 q = vBind * ( vFur.w > 0.0 ? vFur.w : uFurFreq );
+${view.fur?.scatter ? `    // view.fur.scatter: the strand cells are a grid in bind space, and a flat part of the skin that
+    // lies along it (a face) cuts it into rows of dots. Turned off every axis, no surface does.
+    q = mat3( 0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6 ) * q;
+` : ''}    vec3 ci = floor( q );
     vec3 c = ( vec3( hash3( ci ), hash3( ci + 17.0 ), hash3( ci + 41.0 ) ) - 0.5 ) * 0.6;
     vec3 d = fract( q ) - 0.5 - c, nb = normalize( vBindN );
     d -= dot( d, nb ) * nb;                                  // distance across the skin, not into it
+    // view.fur.lay: each shell's cut is drawn out along the limb, so the few shells of a short coat
+    // overlap into hairs lying along it, not rows of dots standing off the skin.
+    if ( uFurLay > 0.0 && dot( vComb, vComb ) > 1e-8 ) { vec3 cb = normalize( vComb ); d -= uFurLay * dot( d, cb ) * cb; }
     if ( hash3( ci + 5.0 ) > vFur.y || length( d ) > 0.42 * ( 1.0 - 0.85 * vShellF ) ) discard;
   }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -161,6 +169,7 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
         uSlit: { value: new THREE.Vector2(fx.slit?.[0] ?? 0, fx.slit?.[1] ?? 0) }, uBlink: { value: 0 },
         uSuck: { value: fx.suckers ? 1 : 0 }, uPhase: { value: 0 }, uTime: { value: 0 },
         uVideo: { value: null }, uVideoOn: { value: 0 }, uVideoBox: { value: videoBox }, uVideoTiles: { value: 1 },
+        uFillSky: { value: fillSky }, uFillGround: { value: fillGround },
       });
       // A creature's own uniforms (skinFx.glsl.uniforms: name → number or [2–4 numbers]); pose()
       // can set them every frame through P.parts.uniforms.
@@ -171,6 +180,7 @@ export function createCreature(THREE, def, view, { world, envMap = null, shadows
         sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSk = aSk; vEye = aEye; vBind = position; vTint = aTint; vAlpha = aAlpha; vCustom = aCustom; vBindNrm = normal;');
       sh.fragmentShader = `uniform vec3 uUnder; uniform float uColour, uMottle, uBump, uBlink, uSuck, uPhase, uTime; uniform vec2 uSlit;
 uniform sampler2D uVideo; uniform float uVideoOn; uniform vec4 uVideoBox; uniform float uVideoTiles;
+uniform vec3 uFillSky, uFillGround;
 varying vec2 vSk; varying vec3 vEye; varying vec3 vBind; varying vec3 vTint; varying float vAlpha; varying vec4 vCustom; varying vec3 vBindNrm;
 ${decl}
 ${NOISE}
@@ -229,7 +239,12 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
   // A picture worn as skin lights itself a little, so the side turned from the light is dim, not
   // black (the same floor ImWeb's own textured object has).
   totalEmissiveRadiance += videoC * 0.35;
-  ${G.surface ? `{\n${G.surface}\n  }` : ''}`);
+  ${G.surface ? `{\n${G.surface}\n  }` : ''}`)
+        .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+  // The host's fill (setFill): sky on what faces up, ground on what faces down, as a hemisphere light gives —
+  // but on the creature alone, so a host whose scene has no such light need not add one for
+  // everything else in it. Black (the default) adds nothing.
+  irradiance = max(irradiance + mix(uFillGround, uFillSky, 0.5 + 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))), vec3(0.0));`);
     };
     return mat;
   }
@@ -333,6 +348,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
         r *= (1 - pinch) + pinch * Math.pow(Math.sin(Math.PI * Math.min(1, f)), 0.5);
         col.multiplyScalar(1 - dark * Math.max(0, 1 - e / 0.12));
       }
+      if (cd.shape) r *= cd.shape(u, j0);   // the limb's own profile over the taper (a thick femur, a thin foot)
       if (u === 1) r *= 0.3;   // a point, not a cut-off end
       // Suckers are about one local radius apart, so they shrink toward the tip: the count up to
       // s is ∫ ds / r(s) for a linearly tapering radius.
@@ -451,6 +467,12 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
   // repeats across the animal (1 = one picture spans it; below 1 shows a part of the picture). The host
   // calls this as often as it likes (every frame, for a source that may be re-routed) and goes on
   // owning the texture.
+  // A soft light on the creature alone: `sky` on what faces up, `ground` on what faces down, each
+  // [r, g, b] in linear light, ADDED to the scene's own ambient (so either may be negative: a host
+  // whose ambient is one flat white takes some of it back off the underside). For ImWeb's 3D scene,
+  // whose lights are a bare ambient and a key: with it the creature is lit top to bottom as on the
+  // page the looks were judged on.
+  function setFill(sky, ground) { fillSky.fromArray(sky); fillGround.fromArray(ground); }
   function setVideo(texture, tiles = 1) { video = texture || null; videoTiles = tiles > 0 ? tiles : 1; }
 
   // ---- Applying a pose to the bones --------------------------------------------------------
@@ -619,7 +641,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
     def, view, body, limbs, furShells, bones, P, T,
     parts, worldAdded,   // what view.build() made: its own meshes, and what it left in the world
     patchVertex,         // the stretch-and-thinning vertex patch, for a host's own depth materials
-    jump, step, setSkin, setVideo, dispose,
+    jump, step, setSkin, setVideo, setFill, dispose,
     setViewer(v) { viewer = v ? { x: v.x, y: v.y, z: v.z } : null; },   // the camera's position in opts.world's space, or null
     get seg() { return seg; }, get state() { return cur; }, get loopsInSeg() { return loopsInSeg; }, get time() { return tt; },
     get skin() { return skinName; },

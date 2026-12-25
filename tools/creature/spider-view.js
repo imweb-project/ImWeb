@@ -147,7 +147,10 @@ export const VIEW = {
   // The coat (engine shell fur): where and how long is per vertex (legs, palps: CHAINS `fur` in
   // spider-def.js; body: aFur here). 3 shells: every shell draws the furry skin again (5 cost 9 ms more, 2560×1600 Intel; 3 look the same
   // but for a speckle in the fur, and brought the spider to the centipede's cost for ImWeb, 2026-11-29).
-  fur: { shells: 3, freq: 100, droop: 0.3, gravity: 0.12 },
+  // lay: with 3 shells a standing hair is three dots in the air (a haze of specks round every leg);
+  // drawn out along the limb they join into hairs lying on it.
+  // scatter: the white fluff on the flat face stood in rows, like a printed screen of dots.
+  fur: { shells: 3, freq: 100, droop: 0.3, gravity: 0.12, lay: 0.7, scatter: true },
   // Matte: fur and scales do not shine (only the eyes do, in their own material). Sheen gives the
   // soft bright edge a velvety, hairy surface has against the light.
   soft: { limb: 0xffffff, body: 0x222222, bodyClear: false, roughness: 0.82, clearcoat: 0, clearcoatRoughness: 0.5,

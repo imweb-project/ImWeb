@@ -11,6 +11,35 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ### Added
 - **⌥G steps the canvas mode backwards.** G cycles Camera / Pad / Locked /
   Draw / Warp forwards; Option+G goes back one. (⇧G stays the guided tour.)
+- **A project carries its custom creature.** An imported `.imcreature` used
+  to live only in the browser it was imported into, while the saved states
+  stored its movements by number: opened on another machine, the same project
+  recalled the base animal's own movements. The creature now travels inside
+  the `.imweb` file and is back before any state is recalled. A project saved
+  without one leaves the creature you have alone.
+
+### Changed
+- **Creatures are lit as they were designed.** The 3D scene's lights are a
+  flat ambient and a key; the animals' looks were made under a soft sky light.
+  Each animal now carries that difference as a fill of its own, so tops are
+  brighter and undersides fall into shade as intended, with nothing else in
+  the scene touched. It follows **Ambient**, which still takes the animal
+  down to black.
+- **Manta ray: light, not cracks.** The sunlight playing over its back was a
+  net of thin sharp lines that read as cracked skin; it is now soft bands in
+  patches that come and go (and cheaper to draw). The back is satin in some
+  places and dull in others, and hazes blue-grey at a glancing angle, so the
+  thickness of the body shows.
+- **Peacock spider: real legs.** Each leg now has a spider's proportions: a
+  stout coxa, the femur thickest and swelling in its middle, then thinner
+  joint by joint down to a fine pointed foot (before, the short knee joint was
+  the fattest part and the legs ended blunt). Joints are pinched a little
+  deeper. The sparse leg hair, which stood off the skin as a haze of specks,
+  is drawn out along each leg, and the white fluff on the face no longer
+  stands in rows of dots.
+- **3D Depth no longer pauses the first time a creature is in it.** The
+  animal's depth and normal shaders are prepared while it loads, as its skins
+  are.
 
 ---
 

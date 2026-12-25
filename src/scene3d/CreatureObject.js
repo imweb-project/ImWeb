@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCreature } from '../../tools/creature/engine.js';
-import { VIEW_FOV } from '../../tools/creature/core.js';
+import { VIEW_FOV, imwebFill } from '../../tools/creature/core.js';
 import { CREATURE_KINDS, CREATURE_ADVANCE, CREATURE_SKINS } from './CreatureParams.js';
 import { getCreatureCustom, applyCreatureFile, onCreatureCustomChange } from './CreatureCustom.js';
 
@@ -137,6 +137,10 @@ export class CreatureObject {
     const skin = CREATURE_SKINS[Math.round(p.get('creature.skin').value)] ?? 'soft';
     if (skin !== c.skin) c.setSkin(skin);
     c.setVideo(video, p.get('creature.tiles')?.value ?? 1);
+    // The fill that makes these lights (a flat ambient and a key) light the animal as the page its
+    // look was judged on did. It follows Ambient, so that row still takes the animal down to black.
+    const amb = p.get('scene3d.light.ambient')?.value ?? 0.4;
+    if (amb !== st.fillAmb) { st.fillAmb = amb; c.setFill(...imwebFill(amb)); }
 
     // While another animal is on its way, the one on screen is no longer the
     // one the params describe: creature.segment already means a movement of
@@ -404,6 +408,24 @@ export class CreatureObject {
         try { r.render(proxy, sm.camera); }
         finally { r.setRenderTarget(before); }
       }
+      // 3D Depth and 3D Normals draw the animal with two materials of its own
+      // (depthDraw), each its own program: the same pause at its first draw,
+      // on the first frame either source is routed. Paid here too, into a
+      // target like the scene's depth map.
+      const d = sm.depthTarget, dtmp = new THREE.WebGLRenderTarget(4, 4, {
+        format: d.texture.format, type: d.texture.type, depthBuffer: d.depthBuffer, stencilBuffer: d.stencilBuffer, samples: d.samples });
+      dtmp.texture.colorSpace = d.texture.colorSpace;
+      const skinned = stage.solid.filter(s => s.skinned);
+      try {
+        for (const mat of [stage.depthMat, stage.normalMat]) {
+          if (!this.sm) return;
+          const r = sm.renderer, before = r.getRenderTarget();
+          for (const s of skinned) { s.was = s.o.material; s.o.material = mat; }
+          r.setRenderTarget(dtmp);
+          try { r.render(proxy, sm.camera); }
+          finally { r.setRenderTarget(before); for (const s of skinned) s.o.material = s.was; }
+        }
+      } finally { dtmp.dispose(); }
     } finally {
       proxy.remove(stage.home);
       parent?.add(stage.home);

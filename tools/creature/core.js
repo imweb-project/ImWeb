@@ -37,6 +37,16 @@ export const VIEW_FOV = 35;
 // Every creature, in button order. Each is <name>-def.js plus a view (<name>-view.js exporting
 // VIEW, or a block in views.js). The page and seam-check.mjs both read this list, and both skip a
 // name whose files do not exist yet, so a creature can be registered before it is written.
+// The fill light (engine setFill) that makes ImWeb's 3D scene light a creature as the test page
+// does. The page's soft light is a hemisphere (warm sky 0xfff1e0, deep blue ground 0x2a3f5f, × 1.1);
+// ImWeb's is one flat white ambient (0.4 at its default). The fill is the difference, so top and
+// underside come out as approved; it follows the scene's Ambient (`ambient`: the live value), so
+// that control still dims the creature to black. Returns [sky, ground], linear [r, g, b] each.
+export function imwebFill(ambient) {
+  const lin = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  const k = ambient / 0.4, of = hex => [16, 8, 0].map(b => k * (1.1 * lin((hex >> b) & 255) - 0.4));
+  return [of(0xfff1e0), of(0x2a3f5f)];
+}
 export const CREATURES = ['jelly', 'octopus', 'centipede', 'spider', 'snake', 'cuttlefish', 'manta', 'paradise', 'featherstar', 'pods'];
 
 export function segmentState(def, i) {

@@ -246,6 +246,7 @@ console.log('6. CreatureObject');
   let warmGate = null;                                     // set to a promise to hold a warm-up open
   const sm = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(60, 16 / 9, 0.01, 1000), target: new THREE.WebGLRenderTarget(8, 8),
+    depthTarget: new THREE.WebGLRenderTarget(8, 8),
     _depthMat: Object.assign(new THREE.MeshDepthMaterial(), { onBeforeCompile() {} }), _normalMat: new THREE.MeshNormalMaterial(),
     renderer: {
       autoClear: true, _rt: null,
@@ -280,11 +281,20 @@ console.log('6. CreatureObject');
     log.compiled.length > 0 && log.compiled.every(x => x.target === sm.target) && sm.renderer._rt === null);
   // No skin may pause the picture the first time it is worn: every skin is
   // compiled AND drawn once off screen while the animal loads, and kept.
-  const warmDraws = log.rendered.filter(r => r.target && r.target !== sm.target);
-  const warmSkins = new Set(warmDraws.map(r => r.seen.find(x => x.o === cr.creature?.limbs)?.material).filter(Boolean));
+  const offScreen = log.rendered.filter(r => r.target && r.target !== sm.target && r.target !== sm.depthTarget);
+  const limbMat = r => r.seen.find(x => x.o === cr.creature?.limbs)?.material;
+  const isDepth = m => !!(m?.isMeshDepthMaterial || m?.isMeshNormalMaterial);
+  const warmDraws = offScreen.filter(r => !isDepth(limbMat(r)));
+  const warmSkins = new Set(warmDraws.map(limbMat).filter(Boolean));
   check('every skin is compiled and drawn once off screen before the animal is shown',
     log.compiled.length === CREATURE_SKINS.length && warmDraws.length === CREATURE_SKINS.length && warmSkins.size === CREATURE_SKINS.length,
     `compiled ${log.compiled.length}, drawn ${warmDraws.length}, distinct skins drawn ${warmSkins.size}, skins ${CREATURE_SKINS.length}`);
+  // 3D Depth and 3D Normals draw the animal with two materials of its own: each is a program
+  // that paused the picture the first frame the source was routed, unless drawn once here too.
+  const depthWarm = offScreen.map(limbMat).filter(isDepth);
+  check('…and so are its own depth and normal materials, and its skin is put back after',
+    depthWarm.length === 2 && depthWarm.some(m => m.isMeshDepthMaterial) && depthWarm.some(m => m.isMeshNormalMaterial)
+      && !isDepth(cr.creature?.limbs.material), `depth-pass materials drawn off screen: ${depthWarm.length}`);
   check('…it is shown in the skin the params ask for, at home in the scene, not in the warm-up stand-in',
     cr.creature.skin === CREATURE_SKINS[Math.round(ps.get('creature.skin').value)] && cr.root.getObjectById(cr.creature.body.id) === cr.creature.body);
   cr.creature.setSkin('chrome');

@@ -111,5 +111,24 @@ console.log('4. The example and the guide');
   check('the panel links to the guide', readFileSync(new URL('src/scene3d/CreatureUI.js', root), 'utf8').includes("'docs/Making_Creatures.md'"));
 }
 
+console.log('5. A project carries its custom creature');
+{
+  // creature.kind / creature.segment in a saved state are indices into the custom creature's
+  // movements; without the creature in the .imweb the same numbers recall other movements on the
+  // next machine. And it must be back BEFORE any state is recalled.
+  const src = readFileSync(new URL('src/io/ProjectFile.js', root), 'utf8');
+  const apply = src.slice(src.indexOf('async _apply('));
+  check('saving writes the live creature into the project', /creature:\s*getCreatureCustom\(\)/.test(src.slice(src.indexOf('async _collect('), src.indexOf('async _apply('))));
+  check('loading restores it before any preset or state', apply.includes('setCreatureCustom(data.creature)')
+    && apply.indexOf('setCreatureCustom(data.creature)') < apply.indexOf('this.presets.importAll('));
+  const def = await import('../tools/creature/octopus-def.js');
+  const made = setCreatureCustom(exportCreatureFile('octopus', def, VIEW, 'In a project'));
+  const saved = JSON.parse(JSON.stringify({ creature: getCreatureCustom() }));     // as the .imweb holds it
+  setCreatureCustom(null);
+  const back = setCreatureCustom(saved.creature);
+  check('what the project holds comes back as the same creature', JSON.stringify(back) === JSON.stringify(made) && back.name === 'In a project');
+  setCreatureCustom(null);
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nall creature-file checks passed');
 process.exit(failures ? 1 : 0);

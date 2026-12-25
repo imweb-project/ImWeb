@@ -11,6 +11,7 @@
  *   - Active preset index
  *   - Detached panel windows (which sections are floating, and where)
  *   - The audio tape's recording (16-bit, recorded spans only)
+ *   - The custom creature (an imported .imcreature), if one is live
  *   - App metadata (version, date, name)
  *
  * NOT saved (session-only):
@@ -26,6 +27,7 @@ import { CAPTURE_INDIRECT_BASE, migrateCaptureBase, migrateSdfParams,
          migrateHypercubeTexSrc } from '../controls/ParameterSystem.js';
 import { loadModelFiles, MODEL_FILE } from '../state/ModelStore.js';
 import { snapshotToJSON, snapshotFromJSON } from '../audio/tape-snapshot.js';
+import { getCreatureCustom, setCreatureCustom } from '../scene3d/CreatureCustom.js';
 
 const FORMAT_VERSION = 3;
 
@@ -176,6 +178,13 @@ export class ProjectFile {
       // alignment; this is what keeps interior points from vanishing on a
       // reload, which is the whole reason raising the resolution was unsafe.
       projmesh:     this.extras.projMesh ? this.extras.projMesh.serialize() : null,
+      // The custom creature (an imported .imcreature) otherwise lives only in
+      // this origin's localStorage, while creature.kind and creature.segment
+      // in the states below are indices into ITS movements: opened on another
+      // machine, the same numbers recalled the base animal's own movements.
+      // Written only when one is live, so a project made without one never
+      // removes the creature of whoever opens it.
+      ...(getCreatureCustom() ? { creature: getCreatureCustom() } : {}),
       stills:       stillsMetadata,
       scene3d:      scene3dMetadata,
       glsl:         this.extras.glsl ? this.extras.glsl.capture() : null,
@@ -244,6 +253,15 @@ export class ProjectFile {
       Object.entries(data.tables).forEach(([tName, points]) => {
         this.tables.set(tName, points);
       });
+    }
+
+    // The custom creature, BEFORE any state is recalled: the Movement menu is
+    // rebuilt from it, and a recalled creature.segment is an index into that
+    // menu. It is cleaned on the way in as any creature file is (data only);
+    // one this build cannot read is skipped, and the rest of the project loads.
+    if (data.creature) {
+      try { setCreatureCustom(data.creature); }
+      catch (e) { console.warn(`[ProjectFile] The project's creature was not loaded: ${e.message}`); }
     }
 
     // Import presets

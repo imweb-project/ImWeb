@@ -43,8 +43,9 @@ float mantaSpots(vec2 p) {
   }
   return m;
 }
-// Sunlight through the waves: thin bright filaments on the edges of drifting cells (F2 − F1 of a
-// moving Voronoi field), two layers at different scales and speeds.
+// Sunlight through the waves: soft bright bands on the edges of drifting cells (F2 − F1 of a moving
+// Voronoi field), in patches that come and go. Soft and broad: thin sharp filaments on the dark back
+// read as a net of cracks, not as light (and a second cell layer cost as much again for that).
 float mantaCell(vec2 p, float t) {
   vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -53,12 +54,12 @@ float mantaCell(vec2 p, float t) {
     float d = length(g + o - f);
     if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
   }
-  return 1.0 - smoothstep(0.0, 0.15, d2 - d1);
+  return 1.0 - smoothstep(0.0, 0.5, d2 - d1);
 }
 float mantaCaustic(vec2 p, float t) {
   p += 0.45 * vec2(vnoise(vec3(p * 0.7, t * 0.3)), vnoise(vec3(p * 0.7 + 4.0, t * 0.3)));   // wavy, not tiled
-  float c = mantaCell(p, t) * (0.55 + 0.45 * mantaCell(p * 1.6 + 3.1, t * 1.3));
-  return c * c;
+  float c = mantaCell(p, t);
+  return c * c * c * smoothstep(0.25, 0.75, vnoise(vec3(p * 0.5 + 9.0, t * 0.25)));
 }
 // Five gill slits a side, curving back at their outer ends.
 float mantaGills(vec2 p) {
@@ -115,10 +116,16 @@ const SURFACE = `
       V *= 1.0 - 0.92 * mantaSpots(mp);
       V = mix(V, vec3(0.28, 0.27, 0.28), gl);
       col = mix(V, D, dors);
+      // Skin, not paint: the back is satin where the denticles lie smooth and dull where they do not,
+      // and at a glancing angle the water between eye and skin hazes it blue-grey (it gives the disc
+      // its thickness: the turned-away slopes of the body and the wing roots show).
+      roughnessFactor = clamp(roughnessFactor + dors * (0.5 * (mot - 0.5) + 0.2 * (mot2 - 0.5)), 0.25, 1.0);
+      float glance = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      totalEmissiveRadiance += vec3(0.035, 0.055, 0.075) * glance * glance * glance * dors;
     }
     diffuseColor.rgb *= col;
     if (reg < 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.3 * smoothstep(0.2, -0.4, vCustom.x);
-    if (reg < 0.5 || reg > 3.5) totalEmissiveRadiance += vec3(0.55, 0.75, 0.85) * 0.045 * mantaCaustic(vBind.xz * 3.6, uTime * 0.6) * smoothstep(-0.2, 0.6, vCustom.x);
+    if (reg < 0.5 || reg > 3.5) totalEmissiveRadiance += vec3(0.6, 0.78, 0.85) * 0.07 * mantaCaustic(vBind.xz * 2.4, uTime * 0.6) * smoothstep(-0.2, 0.6, vCustom.x);
     if (reg > 1.5 && reg < 2.5 && !gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * 0.12;
   }
   if (reg > 0.5 && reg < 1.5) roughnessFactor = 1.0;   // inside the mouth: no glancing highlights off the roof

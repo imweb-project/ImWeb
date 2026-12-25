@@ -44,7 +44,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CREATURES, VIEW_FOV } from './core.js';
+import { CREATURES, VIEW_FOV, imwebFill } from './core.js';
 import { createCreature } from './engine.js';
 import { VIEWS } from './views.js';
 
@@ -87,10 +87,19 @@ const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(VIEW_FOV, 1, 0.1, 100);
 cam.position.set(...view.camera.pos);
 const orbit = new OrbitControls(cam, cv); orbit.target.set(...view.camera.target); orbit.enableDamping = true; orbit.update();
-scene.add(new THREE.HemisphereLight(0xfff1e0, 0x2a3f5f, 1.1));
-const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 5, 4); scene.add(key);
-const rimL = new THREE.DirectionalLight(0xffe2cc, 0.45);   // warm, soft: a cold blue rim read as a streak on the clearcoat
-rimL.position.set(-4, -2, -3); scene.add(rimL);
+// ?lights=imweb: lit as ImWeb's 3D scene lights it at its defaults (SceneManager._setupLights), to
+// judge a look here as it will be seen there. The creature's own fill (engine setFill) is then on,
+// as CreatureObject turns it on.
+const IMWEB_LIGHTS = new URLSearchParams(location.search).get('lights') === 'imweb';
+const key = new THREE.DirectionalLight(0xffffff, IMWEB_LIGHTS ? 1.0 : 1.6); key.position.set(3, 5, IMWEB_LIGHTS ? 3 : 4); scene.add(key);
+if (IMWEB_LIGHTS) {
+  scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+  const pt = new THREE.PointLight(0x4488ff, 0.6, 20); pt.position.set(-3, 2, -3); scene.add(pt);
+} else {
+  scene.add(new THREE.HemisphereLight(0xfff1e0, 0x2a3f5f, 1.1));
+  const rimL = new THREE.DirectionalLight(0xffe2cc, 0.45);   // warm, soft: a cold blue rim read as a streak on the clearcoat
+  rimL.position.set(-4, -2, -3); scene.add(rimL);
+}
 const pm = new THREE.PMREMGenerator(ren); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 
 // A floor, for creatures that walk (view.floor): soft-edged ground that catches the key light's
@@ -138,6 +147,7 @@ const creature = createCreature(THREE, def, view, {
   world: scene, envMap: envTex, shadows: !!floor,
   furTry: furLen > 0 ? { len: furLen, dens: 0.75, tip: 0.35 } : null,
 });
+if (IMWEB_LIGHTS && creature.setFill) creature.setFill(...imwebFill(0.4));
 const { limbs, bones } = creature;
 const helper = new THREE.SkeletonHelper(limbs); helper.visible = false; scene.add(helper);
 let TRIS = 0;
