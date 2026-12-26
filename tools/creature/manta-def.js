@@ -139,7 +139,7 @@ const ROLL = [0.4, 1.5, 1.5, 1.5, 1.55];
 // Along the fin, base → tip: the roll comes on over the root (at the head it is only a gutter, so
 // the horn opens out into the head instead of ending as a pipe), and the rolled fin narrows to
 // its tip (a horn, not a rod). Open paddles keep their full width.
-const ROLL_M = [0.3, 0.75, 1, 1, 1.05], TAPER_M = [1.1, 1, 0.82, 0.62, 0.42];
+const ROLL_M = [0.3, 0.75, 1, 1, 1.05], TAPER_M = [1.0, 0.84, 0.64, 0.44, 0.24];
 
 // The breach, as one lap per loop (u = 0..1): rise steeply, burst out near-vertical, tip forward
 // into a belly-flop, U-turn under water, swim back, U-turn, rise again. Keyframes: u, x, y, z,

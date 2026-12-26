@@ -232,8 +232,8 @@ export const VIEW = {
       const lp = [], lc = [], lw = [], li = [];
       for (let r = 0; r <= NB + NT; r++) {
         const t = (r - NB) / NT, tc = Math.max(0, t), fm = tc * (S.CROSS - 1), m = Math.min(S.CROSS - 2, Math.floor(fm)), f = fm - m;
-        const wd = (0.45 + 0.55 * ss(0, 0.45, tc) + 0.2 * Math.exp(-(((t - 0.1) / 0.09) ** 2))) * (tc > 0.8 ? Math.sqrt(Math.max(0, 1 - ((tc - 0.8) / 0.2) ** 2)) : 1);
-        const H = (0.0045 + 0.0085 * (1 - ss(-0.05, 0.3, t))) * (1 - 0.5 * ss(0.5, 0.85, tc)) * (1 - ss(0.85, 1, tc));
+        const wd = (0.45 + 0.55 * ss(0, 0.45, tc) + 0.2 * Math.exp(-(((t - 0.1) / 0.09) ** 2))) * (tc > 0.55 ? Math.pow(Math.max(0, 1 - ((tc - 0.55) / 0.45) ** 2), 0.7) : 1);   // a leaf, not a spade: rolled, it ends in a point
+        const H = (0.0035 + 0.0085 * (1 - ss(-0.05, 0.3, t))) * (1 - 0.5 * ss(0.5, 0.85, tc)) * (1 - ss(0.85, 1, tc));
         const wH = 1 - ss(0, 0.28, t), back = Math.min(0, t) * 0.6 * S.LOBE_L, kLE = 1 - ss(0, 0.4, tc);
         const row = [];
         for (let q = 0; q <= NU; q++) {
