@@ -14,6 +14,7 @@ authors:
 version: 0.33.0
 date-released: 2026-12-26
 license: AGPL-3.0-or-later
+doi: 10.5281/zenodo.25578205
 url: "https://imweb.image-ine.org"
 repository-code: "https://github.com/imweb-project/ImWeb"
 keywords:
