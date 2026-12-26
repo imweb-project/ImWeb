@@ -97,8 +97,8 @@ const SURFACE = `
     else if (reg > 2.5) col = vec3(0.025);                            // eye
     else if (reg > 1.5) {                                             // cephalic fin
       float rim = smoothstep(0.86, 1.0, vCustom.z);
-      col = gl_FrontFacing ? mix(vec3(0.045, 0.047, 0.055), vec3(0.8), 0.7 * rim)
-                           : vec3(0.88, 0.88, 0.86) * (1.0 - 0.3 * smoothstep(0.75, 1.0, vCustom.w));
+      col = mix(vec3(0.88, 0.88, 0.86) * (1.0 - 0.3 * smoothstep(0.75, 1.0, vCustom.w)),
+                mix(vec3(0.045, 0.047, 0.055), vec3(0.8), 0.7 * rim), smoothstep(-0.2, 0.2, vCustom.x));
     } else if (reg > 0.5) {                                           // mouth: dark, gill rakers
       float bars = smoothstep(0.6, 0.95, 0.5 + 0.5 * sin(mp.x * 330.0)) * smoothstep(0.14, 0.08, abs(mp.y)) * smoothstep(0.47, 0.4, mp.x);
       col = mix(vec3(0.05, 0.045, 0.05), vec3(0.3, 0.29, 0.29), 0.5 * bars);
@@ -126,7 +126,7 @@ const SURFACE = `
     diffuseColor.rgb *= col;
     if (reg < 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.3 * smoothstep(0.2, -0.4, vCustom.x);
     if (reg < 0.5 || reg > 3.5) totalEmissiveRadiance += vec3(0.6, 0.78, 0.85) * 0.07 * mantaCaustic(vBind.xz * 2.4, uTime * 0.6) * smoothstep(-0.2, 0.6, vCustom.x);
-    if (reg > 1.5 && reg < 2.5 && !gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * 0.12;
+    if (reg > 1.5 && reg < 2.5 && vCustom.x < 0.0) totalEmissiveRadiance += diffuseColor.rgb * 0.12;
   }
   if (reg > 0.5 && reg < 1.5) roughnessFactor = 1.0;   // inside the mouth: no glancing highlights off the roof
   {   // the gill slits are grooves (every skin)
@@ -218,28 +218,42 @@ export const VIEW = {
     }
     add(p, cu, wts, ix, upV);
 
-    // ---- Cephalic fins: a sheet between the cross-chains of each fin (base → tip), across its
-    // width from the medial edge out. Narrower at the base, rounded at the tip. One sheet, two
-    // faces: the shader colours the dorsal face dark and the inner face white (gl_FrontFacing).
+    // ---- Cephalic fins: flesh, not a sheet. Each fin is a closed lens between the cross-chains
+    // (base → tip, medial edge → outer edge): thick where it leaves the head, thin at the tip.
+    // It GROWS OUT OF THE HEAD: its base lies along the head's own leading edge (the bind pose is
+    // sheared back to follow it), three more rows run on inside the head, and the first fifth of
+    // its length is carried partly by the head bone (and a little wider, to make up what a turned root loses), so the tip-down and the twist of the fin come
+    // on over a fleshy root instead of at a hinge. Dorsal layer dark, inner layer white (aCustom.x).
+    const headB = spine.boneBase;
     for (let s = 0; s < 2; s++) {
       const X = Array.from({ length: S.CROSS }, (_, m) => chains[IDX.lobeX[s] + m]);
-      const NT = 4 * (S.CROSS - 1), NU = 10, a = new THREE.Vector3(), b = new THREE.Vector3();
+      const NT = 4 * (S.CROSS - 1), NU = 10, NB = 3, W = 2 * NU, a = new THREE.Vector3(), b = new THREE.Vector3();
+      const vid = (r, q, bot) => r * W + (bot && q > 0 && q < NU ? NU + q : q);
       const lp = [], lc = [], lw = [], li = [];
-      for (let r = 0; r <= NT; r++) {
-        const t = r / NT, fm = t * (S.CROSS - 1), m = Math.min(S.CROSS - 2, Math.floor(fm)), f = fm - m;
-        const wd = (0.8 + 0.2 * ss(0, 0.3, t)) * (t > 0.8 ? Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 2)) : 1);
+      for (let r = 0; r <= NB + NT; r++) {
+        const t = (r - NB) / NT, tc = Math.max(0, t), fm = tc * (S.CROSS - 1), m = Math.min(S.CROSS - 2, Math.floor(fm)), f = fm - m;
+        const wd = (0.45 + 0.55 * ss(0, 0.45, tc) + 0.2 * Math.exp(-(((t - 0.1) / 0.09) ** 2))) * (tc > 0.8 ? Math.sqrt(Math.max(0, 1 - ((tc - 0.8) / 0.2) ** 2)) : 1);
+        const H = (0.0045 + 0.0085 * (1 - ss(-0.05, 0.3, t))) * (1 - 0.5 * ss(0.5, 0.85, tc)) * (1 - ss(0.85, 1, tc));
+        const wH = 1 - ss(0, 0.28, t), back = Math.min(0, t) * 0.6 * S.LOBE_L, kLE = 1 - ss(0, 0.4, tc);
+        const row = [];
         for (let q = 0; q <= NU; q++) {
           const u = q / NU, sl = clamp(u * S.LOBE_W * Math.max(wd, 0.015), 0, X[0].length - 1e-4);
           axisAt(X[m], sl, a); axisAt(X[m + 1], sl, b); a.lerp(b, f);
-          const A = boneAt(X[m], sl), B = boneAt(X[m + 1], sl);
-          lp.push(a.x, a.y, a.z); lc.push(1, 2, u, t);
-          lw.push(top4([[A.i, (1 - f) * (1 - A.w1)], [A.b1, (1 - f) * A.w1], [B.i, f * (1 - B.w1)], [B.b1, f * B.w1]]));
+          const A = boneAt(X[m], sl), B = boneAt(X[m + 1], sl), k = 1 - wH;
+          const wt = top4([[headB, wH], [A.i, k * (1 - f) * (1 - A.w1)], [A.b1, k * (1 - f) * A.w1], [B.i, k * f * (1 - B.w1)], [B.b1, k * f * B.w1]]);
+          const x = a.x + (S.LE(Math.abs(a.z)) - 0.004 - S.LOBE_X) * kLE + back;
+          row.push([x, a.y, a.z, H * Math.pow(Math.max(0, 1 - (2 * u - 1) ** 2), 0.6), u, wt]);
         }
+        for (let q = 0; q <= NU; q++) { const [x, y, z, h, u, wt] = row[q];
+          lp.push(x, y + h, z); lc.push(q > 0 && q < NU ? 1 : 0, 2, u, tc); lw.push(wt); }
+        for (let q = 1; q < NU; q++) { const [x, y, z, h, u, wt] = row[q];
+          lp.push(x, y - h, z); lc.push(-1, 2, u, tc); lw.push(wt); }
       }
-      for (let r = 0; r < NT; r++) for (let q = 0; q < NU; q++) {
-        const i0 = r * (NU + 1) + q; li.push(i0, i0 + NU + 1, i0 + 1, i0 + 1, i0 + NU + 1, i0 + NU + 2);
+      for (let r = 0; r < NB + NT; r++) for (let q = 0; q < NU; q++) {
+        li.push(vid(r, q, 0), vid(r + 1, q, 0), vid(r, q + 1, 0), vid(r, q + 1, 0), vid(r + 1, q, 0), vid(r + 1, q + 1, 0));
+        li.push(vid(r, q, 1), vid(r, q + 1, 1), vid(r + 1, q, 1), vid(r, q + 1, 1), vid(r + 1, q + 1, 1), vid(r + 1, q, 1));
       }
-      add(lp, lc, lw, li, (NT >> 1) * (NU + 1) + (NU >> 1));
+      add(lp, lc, lw, li, vid(NB + (NT >> 1), NU >> 1, 0));
     }
 
     // ---- Eyes: dark glossy beads on the sides of the head, behind the fin bases.

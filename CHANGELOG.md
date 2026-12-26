@@ -6,6 +6,18 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 
 ---
 
+## [Unreleased]
+
+### Changed
+- **Manta ray: the head fins grow out of the head.** The cephalic fins were
+  flat sheets of one width hanging in front of the head, with a gap at the
+  base. They are now flesh: thick where they leave the head beside the eyes,
+  thin at the tip, their base lying along the head's own front edge. Rolled,
+  they open out into the head at the root and narrow to the tip (horns, not
+  rods); open, they turn into the feeding funnel over a soft root, not a hinge.
+
+---
+
 ## [0.33.0] — 2026-12-26 — Menagerie
 
 ### Added

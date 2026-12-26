@@ -136,6 +136,10 @@ const LAG = RIB_X.map((x, k) => RIB_L.map((l, i) => {
 const FLEX = [0, 0.09, 0.12, 0.14, 0.15, 0.16, 0.17, 0.17];
 // A rolled cephalic fin: bend per cross-chain bone (sums past 2π).
 const ROLL = [0.4, 1.5, 1.5, 1.5, 1.55];
+// Along the fin, base → tip: the roll comes on over the root (at the head it is only a gutter, so
+// the horn opens out into the head instead of ending as a pipe), and the rolled fin narrows to
+// its tip (a horn, not a rod). Open paddles keep their full width.
+const ROLL_M = [0.3, 0.75, 1, 1, 1.05], TAPER_M = [1.1, 1, 0.82, 0.62, 0.42];
 
 // The breach, as one lap per loop (u = 0..1): rise steeply, burst out near-vertical, tip forward
 // into a belly-flop, U-turn under water, swim back, U-turn, rise again. Keyframes: u, x, y, z,
@@ -317,7 +321,7 @@ export function pose(S, ph, P) {
     // up the inside and a little past a full turn, so the tube closes with the dark side out.
     for (let m = 0; m < CROSS; m++) {
       const x = C[IDX.lobeX[s] + m];
-      for (let i = 0; i < CROSS_BONES; i++) x.bx[i] = -sg * (fu * ROLL[i] + (1 - fu) * S.cup) * (1 + 0.15 * st);
+      for (let i = 0; i < CROSS_BONES; i++) { x.bx[i] = -sg * (fu * ROLL_M[m] * ROLL[i] + (1 - fu) * S.cup) * (1 + 0.15 * st); x.bl[i] = 1 + fu * (TAPER_M[m] - 1); }
     }
   }
 
