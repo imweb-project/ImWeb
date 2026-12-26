@@ -6,7 +6,7 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 
 ---
 
-## [Unreleased]
+## [0.33.0] — 2026-12-26 — Menagerie
 
 ### Added
 - **Tarsier.** A new animal in the 3D scene's **Creature** section: a small

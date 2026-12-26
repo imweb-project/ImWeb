@@ -11,8 +11,8 @@ abstract: >-
 authors:
   - family-names: Karlsson
     given-names: Haraldur
-version: 0.32.0
-date-released: 2026-12-23
+version: 0.33.0
+date-released: 2026-12-26
 license: AGPL-3.0-or-later
 url: "https://imweb.image-ine.org"
 repository-code: "https://github.com/imweb-project/ImWeb"

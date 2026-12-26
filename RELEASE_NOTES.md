@@ -1,53 +1,38 @@
-# ImWeb v0.32.0 — Alive
+# ImWeb v0.33.0 — Menagerie
 
-*Released 2026-12-23*
+*Released 2026-12-26*
 
-This release puts living things into the instrument. Ten procedural creatures
-move in the 3D scene, each with its own skeleton and its own list of movements,
-and can wear any source as a skin. Growth gains lineage and hunger: threads
-carry a small genome, families drift apart, eat the ground bare, starve and
-come back. And the phone in your hand becomes a set of sensors: tilt, shake,
-microphone and a true compass, each a controller for any parameter.
+Three more animals join the ten that arrived in v0.32, and all thirteen are now
+lit the way they were designed. A tarsier clings to bamboo and leaps between two
+stems, a platypus walks, digs and swims, and a blue dragon floats belly up at
+the surface. A creature you made yourself now travels inside the project file.
 
-## Watch it
+## Three new animals
 
-- [**Creatures**](https://github.com/imweb-project/ImWeb/releases/download/v0.32.0/imweb-v0.32-creatures.mp4) (33 s, with sound): creatures in the 3D scene through the Colorizer and feedback. The sound is a live Tape recording read by four playheads.
+Open the 3D workspace → **Creature**, switch it on and pick an **Animal**.
 
-## Creatures
+- **Tarsier.** A small furred body clinging upright to a bamboo stem, a round head with two huge amber eyes, thin ears that turn on their own, long hind legs, and fingers and toes with pads that wrap the stem. Seventeen movements, from Cling and Doze through Owl (the head turns right round to look behind) to Leap and Bound, where it springs to the second stem, turns in the air and lands feet first. Hands and feet hold their places on the stem while the body moves; the long tail lies down the bark and trails behind in a leap; the pupils open and close with what it is doing.
+- **Platypus.** A low furred body on a spine that bends, a leathery bill that opens, a flat tail, webbed feet. Sixteen movements: Rest, Curl, Groom, Walk, Scurry, Explore and Dig on land; Float, Swim, Dive, Glide and Roll in the water; Forage and Chew; Startle and Alert. On land its feet hold their places on the ground; in the water the front feet row in turn with the webs spread.
+- **Glaucus (the blue dragon).** *Glaucus atlanticus*, the sea slug that floats belly up at the surface of the open ocean: three pairs of arms, each with a fan of blue fingers, long and short mixed. Fourteen movements, among them Scull, Paddle, Fan, Twirl, Ball (it curls up with its fans shut) and Flip (it rolls over and shows its silver back). The fingers trail every stroke of the arms and lag behind the swell, as things do in water.
 
-- **Ten animals in the 3D scene.** Octopus, Centipede, Cobra, Cuttlefish, Manta ray, Parotia (bird of paradise), Feather star, Pods, Jellyfish and Peacock spider. Open the 3D workspace → **Creature**, switch it on and pick an **Animal**. It shows wherever 3D Scene is routed, and its shape reaches 3D Depth.
-- **Movements that flow.** Each animal has 8 to 26 movements. Every one loops without a seam, and the animal glides from one into the next. **Creature Advance** plays the list as one piece, picks at random, or stays on one.
-- **Skins.** Soft is the animal's own skin with its colours, markings and fur. Chrome and Glassy replace the surface. **Video** wears any source — the camera, a movie, the draw layer, a mix bus — wrapped so it sticks to the skin as the animal bends. **Skin Tiles** sets how many times the picture repeats.
-- **No pause on a skin change.** Every skin is prepared while the animal loads, so changing skin in mid-performance is instant.
-- **Creature files.** **Export…** saves the animal on screen as a `.imcreature` file: its movements and colours as plain numbers and names. Edit it in a text editor and load it with **Import…**. A creature file holds no code, so one from a stranger is safe to try. A new guide, *Making creatures*, explains how.
-- All the creature controls take LFO, MIDI and OSC like any other row, and Display States save them: a state can recall "Cuttlefish, movement 26, Chrome".
+Like the others, every movement loops without a seam, the animal glides from one into the next, and each wears the Soft, Chrome, Glassy or Video skin.
 
-## Growth: lineage and hunger
+## All creatures
 
-- **Mutation** (Hyphae and Curves). Each growing thread carries a small genome: a colour, a wiggle, a branch rate and, in Curves, a thickness. A fork passes it on with a small random change, so the colony splits into families that drift apart in colour and habit.
-- **Food** (Curves). The ground holds food. A growing thread eats what it crosses and the ground recovers slowly. Around 30–60, growth comes in a boom and a crash; with a fade, faded ground is recolonised in waves.
-- **Families compete.** With Mutation and Food both on, thick threads grow faster and eat more; fine threads are slower, thrifty and bushy. Each dominates at different times.
-- **Look: Fairy rings.** Arcs that sweep outward over fresh ground, starve behind themselves and return when the ground has recovered, coloured by family. The piece keeps living.
-- **Controller: Growth activity.** How much of a colony is growing right now drives any other control: right-click a control → **Growth activity**. Near 1 in a boom, near 0 in a crash.
-
-## ImWeb Remote: the phone as a sensor
-
-- **Tilt.** Hold the new **Tilt** button on the remote and move the device: **Tilt X**, **Tilt Y** and **Compass** are controllers in the right-click menu. It is relative, so pressing Tilt never jumps a parameter. A quick tap latches it on.
-- **Shake** is how hard the device is being moved. **Mic** is the device's microphone level; only the level is sent, no sound leaves the device.
-- **North** is a true compass: the same direction in the room gives the same value every time.
-- The sensors need a secure address. Run `node tools/remote-cert.mjs` once, restart the relay, and follow what it prints.
-
-## Also new
-
-- **Your MIDI map stays when you change Display State.** The map now belongs to the desk: recalling a state changes the look and its LFOs, and leaves every MIDI, OSC and gamepad assignment where it is.
-- **⇧Q / ⇧A / ⇧Z** step the Foreground, Background and Displace source backwards. Suggested by Baldur.
-- **A visit counter** on imweb.image-ine.org (GoatCounter, hosted by Tom Demeyer): opens per day and the referring site only. No cookies, no addresses.
+- **Lit as they were designed.** The 3D scene's lights are a flat ambient and a key; the animals' looks were made under a soft sky light. Each animal now carries that difference as a fill of its own, so tops are brighter and undersides fall into shade as intended, with nothing else in the scene touched. It follows **Ambient**, which still takes the animal down to black.
+- **A project carries its custom creature.** An imported `.imcreature` now travels inside the `.imweb` file and is back before any state is recalled.
 
 ## Fixed
 
-- **Selected option buttons are easier to read**: contrast up from 2.6:1 to 6.0:1.
-- **The Cobra moves cleanly**, and its raised hood turns to face the camera.
-- **3D Depth with Transparent Background on** no longer keeps every earlier frame.
+- **A custom creature came back as the wrong animal on another machine.** The creature lived only in the browser it was imported into, while saved states stored its movements by number, so the same project recalled the base animal's own movements elsewhere.
+- **Manta ray: light, not cracks.** The sunlight over its back was a net of thin sharp lines that read as cracked skin; it is now soft bands in patches that come and go, and cheaper to draw. The back is satin in some places and dull in others, and hazes blue-grey at a glancing angle, so the thickness of the body shows.
+- **Peacock spider: real legs.** The short knee joint was the fattest part and the legs ended blunt; each leg now has a stout coxa, the femur thickest in its middle, then thinner joint by joint down to a fine pointed foot.
+- **Peacock spider: hair.** The sparse leg hair stood off the skin as a haze of specks and the white fluff on the face stood in rows of dots; the leg hair is now drawn out along each leg and the face fluff is scattered.
+- **3D Depth paused the first time a creature was in it.** The animal's depth and normal shaders are now prepared while it loads, as its skins are.
+
+## Keyboard shortcuts
+
+- **⌥G steps the canvas mode backwards.** **G** cycles Camera / Pad / Locked / Draw / Warp forwards; **Option+G** goes back one, so a mode you stepped past is one key away. It joins **⇧Q / ⇧A / ⇧Z** from v0.32, which step the Foreground, Background and Displace source backwards. (**⇧G** stays the guided tour.)
 
 ---
 

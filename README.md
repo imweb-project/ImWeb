@@ -3,7 +3,7 @@
 ![ImWeb Preview](assets/preview.png)
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Version](https://img.shields.io/badge/version-v0.32.0-brightgreen)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v0.33.0-brightgreen)](CHANGELOG.md)
 [![Tests](https://github.com/imweb-project/ImWeb/actions/workflows/test.yml/badge.svg)](https://github.com/imweb-project/ImWeb/actions/workflows/test.yml)
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-support-7FADF2?logo=opencollective&logoColor=white)](https://opencollective.com/imweb)
 [![Live Demo](https://img.shields.io/badge/demo-live-orange)](https://imweb.image-ine.org)
@@ -24,7 +24,7 @@
 
 ## Contents
 
-[What This Is](#what-this-is) · [Quick Start](#quick-start) · [Features](#features-v0320) · [Keyboard Reference](#keyboard-reference) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [License](#license) · [Support](#support)
+[What This Is](#what-this-is) · [Quick Start](#quick-start) · [Features](#features-v0330) · [Keyboard Reference](#keyboard-reference) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [License](#license) · [Support](#support)
 
 ---
 
@@ -71,7 +71,7 @@ Firefox and Safari supported in WebGL mode with minor limitations.
 
 ---
 
-## Features (v0.32.0)
+## Features (v0.33.0)
 
 ### Input Sources
 
@@ -323,13 +323,13 @@ ffmpeg -i old.mp4 -c copy -movflags +faststart new.mp4
 
 Recently shipped:
 
+- [x] Menagerie — three more animals (Tarsier, Platypus, Glaucus), thirteen in all; creatures lit as they were designed; a truer Manta ray and Peacock spider; a custom creature travels inside the project file; ⌥G steps the canvas mode backwards
 - [x] Alive — ten procedural creatures in the 3D scene with their own movements, skins and creature files; Growth with Mutation, Food and the Fairy rings Look; Growth activity as a controller; Tilt, Shake, Mic and North from the phone in ImWeb Remote; a MIDI map that stays when you change Display State (v0.32)
 - [x] In Play — a Live tab with the Router, Look pads, a Live strip and hover-to-play; ImWeb Remote for phone and iPad; two-way MIDI feedback; a big playable Tape with playheads, Freeze, Stretch, Normalize, Undo Tape and a step sequencer; Explain this on every control; Vectorscope Phosphor Beam; the Colorizer effect (v0.31)
 - [x] Coming Apart — 3D Shatter (pieces, body parts, dust, masks, Looks), Splat World scatter and surface, nine new 3D shapes, SDF Looks, Color 2 gradients, Reimagine (AI) stills with depth, a Photo puppet, a Tutorials track in the guided tour, and pictures in the manual and tour (v0.30)
 - [x] Ways In — a splash with three doors and a tested Start Here bank, an OSD that shows only what you touch, one name per source, a floating ⌘K search, Teletext feeds that load again with weather by city and headlines into the Text layer, and State switches that no longer stall (v0.29)
-- [x] Shader Source — the Shader Code (GLSL) shader as source 35 (seed Growth with it, show it on a layer while it also runs as an effect), mix buses read only by Growth/Motion/Particles/Volume now render, a movable and closable Draw Loops popup (v0.28)
 
-Everything before v0.28 is in [CHANGELOG.md](CHANGELOG.md).
+Everything before v0.29 is in [CHANGELOG.md](CHANGELOG.md).
 
 Next:
 
