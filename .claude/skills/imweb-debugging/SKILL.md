@@ -107,6 +107,26 @@ duplicating it. Never delete one.
    `git cherry-pick -x` the fix AND its LEARNED commit together. Corollary:
    commit a LEARNED entry where main will get it soon
    (LEARNED.md 2026-10-01).
+9. **A frame rate that stays flat while the load moves is a cap, not a cost.
+   Ask for the display's refresh rate first.** "Stable at 50 fps" was a laptop
+   display set to 50 Hz: rAF follows the refresh, so 50 was the ceiling, and a
+   measured 43 ms GPU cost for one view "explained" nothing. A cost that varies
+   with the view cannot give a reading that is stable across views; the
+   stability is the tell. Find the cap (display Hz, a limiter, vsync) before
+   attributing the number to cost, report "measured cost" and "observed fps"
+   as two separate things, and ask WHICH window the fps was read from: the
+   second-screen copy can run at a fraction of the main window's rate
+   (LEARNED.md 2026-10-08, 2026-10-11).
+10. **A probe handed to the owner is a round trip: name its target by id and
+   guard every handle, or ask for a screenshot of the panels first.**
+   `document.querySelector('canvas')` is not the renderer: index.html has
+   eleven `<canvas>` elements, the WebGL one is `#output-canvas`, and
+   `getContext('webgl2')` on a canvas that already holds another context
+   returns `null` with no error, so the snippet threw on line 1 and cost the
+   owner a paste. Their screenshot answered it instead (CPU time in the top
+   bar, the Cloner at 67 copies). And a live reading is not the saved file:
+   read the project file before "fixing" a setting seen in the owner's tab
+   (LEARNED.md 2026-10-11).
 
 ## One task per prompt — hard rule
 
