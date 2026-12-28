@@ -3,7 +3,7 @@
 ![ImWeb Preview](assets/preview.png)
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Version](https://img.shields.io/badge/version-v0.33.0-brightgreen)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v0.34.0-brightgreen)](CHANGELOG.md)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25578205.svg)](https://doi.org/10.5281/zenodo.25578205)
 [![Tests](https://github.com/imweb-project/ImWeb/actions/workflows/test.yml/badge.svg)](https://github.com/imweb-project/ImWeb/actions/workflows/test.yml)
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-support-7FADF2?logo=opencollective&logoColor=white)](https://opencollective.com/imweb)
@@ -25,7 +25,7 @@
 
 ## Contents
 
-[What This Is](#what-this-is) · [Quick Start](#quick-start) · [Features](#features-v0330) · [Keyboard Reference](#keyboard-reference) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [License](#license) · [Support](#support)
+[What This Is](#what-this-is) · [Quick Start](#quick-start) · [Features](#features-v0340) · [Keyboard Reference](#keyboard-reference) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [License](#license) · [Support](#support)
 
 ---
 
@@ -72,7 +72,7 @@ Firefox and Safari supported in WebGL mode with minor limitations.
 
 ---
 
-## Features (v0.33.0)
+## Features (v0.34.0)
 
 ### Input Sources
 
@@ -197,9 +197,9 @@ The **Audio** tab is the instrument's sound half, built around one tape:
 Built into the instrument, not beside it — and with no backend: API keys stay in your browser.
 
 - **Seven providers** — Anthropic, Google Gemini, OpenAI, OpenRouter, DeepSeek, Kimi, and **Ollama running fully local**; switchable in one place
-- **AI State Generator** — "make a slow organic ocean" becomes a patch. The parameter vocabulary is derived live from the instrument, so 594 of 731 parameters are reachable; every value is validated and the panel reports what was set, clamped or ignored
+- **AI State Generator** — "make a slow organic ocean" becomes a patch on a clean slate, morphed in like a State. **Refine** changes one thing about what is on screen, **×3** returns three readings as thumbnails, **Surprise me** offers three next moves, **Back** undoes, and **Save** stores the look under the name the AI gave it. A look can carry its own LFOs and randoms. Twelve starting prompts, plus your own; dictate with the mic. The parameter vocabulary is derived live from the instrument; every value is validated and the panel reports what was set, clamped or ignored
 - **AI shader generation** — describe an effect and the GLSL **streams** into the editor as it is written. **Start new** or **Refine** the shader already there; compile-checked, one automatic repair round, last-good fallback; truncated or refused replies are caught rather than injected; one-click undo; dictate the prompt with the mic
-- **Canvas vision** — optionally let the model *see* the output: Refine judges the picture before the code, the Narrator describes the image instead of the patch, the Coach can tell you it has gone too dark or static. Off by default
+- **Canvas vision** — let the model *see* the output: the State Generator checks the picture it made and corrects a black, blown-out or flat frame, Refine judges the picture before the code, the Narrator describes the image instead of the patch, the Coach can tell you it has gone too dark or static. On by default for the State Generator, which only looks when you press a button; off by default for the rest
 - **AI Narrator & Coach** — a description of the performance and suggestions for the next move; both speak only when the patch or the picture has actually changed, and the last Coach suggestions are kept
 - **Token & cost meter** — per provider and model, from each provider's own reported usage; local models show a real $0.00
 - **OSC relay** — `node tools/osc-relay.mjs` bridges UDP OSC (TouchOSC, Max, a Flic button) into the browser
@@ -324,13 +324,13 @@ ffmpeg -i old.mp4 -c copy -movflags +faststart new.mp4
 
 Recently shipped:
 
+- [x] In Sight — the AI State Generator sees the picture it made, refines it, offers three readings as thumbnails and three next moves, sets parameters moving, and names the State it saves; twelve starting prompts; dictation that also works in Brave; a Narrator that reads the real parameters; cached AI calls on Anthropic
 - [x] Menagerie — three more animals (Tarsier, Platypus, Glaucus), thirteen in all; creatures lit as they were designed; a truer Manta ray and Peacock spider; a custom creature travels inside the project file; ⌥G steps the canvas mode backwards
 - [x] Alive — ten procedural creatures in the 3D scene with their own movements, skins and creature files; Growth with Mutation, Food and the Fairy rings Look; Growth activity as a controller; Tilt, Shake, Mic and North from the phone in ImWeb Remote; a MIDI map that stays when you change Display State (v0.32)
 - [x] In Play — a Live tab with the Router, Look pads, a Live strip and hover-to-play; ImWeb Remote for phone and iPad; two-way MIDI feedback; a big playable Tape with playheads, Freeze, Stretch, Normalize, Undo Tape and a step sequencer; Explain this on every control; Vectorscope Phosphor Beam; the Colorizer effect (v0.31)
 - [x] Coming Apart — 3D Shatter (pieces, body parts, dust, masks, Looks), Splat World scatter and surface, nine new 3D shapes, SDF Looks, Color 2 gradients, Reimagine (AI) stills with depth, a Photo puppet, a Tutorials track in the guided tour, and pictures in the manual and tour (v0.30)
-- [x] Ways In — a splash with three doors and a tested Start Here bank, an OSD that shows only what you touch, one name per source, a floating ⌘K search, Teletext feeds that load again with weather by city and headlines into the Text layer, and State switches that no longer stall (v0.29)
 
-Everything before v0.29 is in [CHANGELOG.md](CHANGELOG.md).
+Everything before v0.30 is in [CHANGELOG.md](CHANGELOG.md).
 
 Next:
 

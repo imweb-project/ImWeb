@@ -6,7 +6,13 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 
 ---
 
-## [Unreleased]
+## [0.34.0] — 2026-12-28 — In Sight
+
+*The AI State Generator was one blind shot: text in, values out, written over
+whatever was live, with no way back and no way to say "a little darker". The
+Narrator described patches by reading parameter names that no longer existed.
+This release lets the AI see what it made, and gives the performer the moves
+that were missing around it.*
 
 ### Added
 - **AI State Generator: it sees, it refines, it starts from somewhere.**

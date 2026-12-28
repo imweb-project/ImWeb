@@ -11,8 +11,8 @@ abstract: >-
 authors:
   - family-names: Karlsson
     given-names: Haraldur
-version: 0.33.0
-date-released: 2026-12-26
+version: 0.34.0
+date-released: 2026-12-28
 license: AGPL-3.0-or-later
 doi: 10.5281/zenodo.25578205
 url: "https://imweb.image-ine.org"
