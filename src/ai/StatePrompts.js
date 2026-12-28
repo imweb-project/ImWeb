@@ -33,7 +33,7 @@ export const STATE_PROMPTS = [
   },
   {
     name: 'Ink on paper',
-    prompt: 'The camera as black ink on white paper: monochrome, very high contrast, soft edges that bleed slightly, no colour at all.',
+    prompt: 'The camera as an ink drawing on white paper: its outlines drawn as dark lines on white (edge detection, inverted), no colour at all, with a little bloom so the lines bleed slightly. It must stay white paper in a dim room.',
   },
   {
     name: 'Deep ocean',
@@ -53,7 +53,7 @@ export const STATE_PROMPTS = [
   },
   {
     name: 'Pastel dream',
-    prompt: 'A soft pastel dream: the camera blurred and blended with gentle feedback trails, low contrast, pale pinks and blues, slow and weightless.',
+    prompt: 'A soft pastel dream: the camera turned into two pale colours, powder blue in the shadows and pale pink in the highlights (duotone, lifted gamma, low saturation), softened with bloom and gentle blurred feedback trails. Nothing dark, slow and weightless.',
   },
   {
     name: 'Strobe geometry',

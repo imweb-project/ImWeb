@@ -488,7 +488,81 @@ check('…while the timer-driven ones stay off', ai.getVisionConfig().narrator =
   check('a plain patch names none of them', !/kaleidoscope|quad-mirror|pixel-sort|colorshift|mode=|feedback-drift/.test(say({})));
 }
 
-const EXPECTED_CHECKS = 145;
+// ── 15. A black frame is measured, and the model is told how the picture is built ──
+// Found on the owner's machine with a real model (2026-12-28): two looks came
+// out black and were reported as "checked", and a feedback vortex never
+// spiralled because nothing says feedback needs blend.active.
+{
+  const px = (n, fill) => { const a = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) a.set(fill(i), i * 4); return a; };
+  const K = [0, 0, 0, 255], W = [255, 255, 255, 255];
+  const black = ai.frameBrightness(px(10000, () => K));
+  const white = ai.frameBrightness(px(10000, () => W));
+  const line = ai.frameBrightness(px(10000, (i) => (i < 100 ? W : K)));      // 1 % of it is bright
+  const speck = ai.frameBrightness(px(10000, (i) => (i < 3 ? W : K)));       // three hot pixels
+  const dim = ai.frameBrightness(px(10000, () => [40, 40, 40, 255]));
+  check('brightness: black measures 0 / 0', black?.mean === 0 && black?.peak === 0);
+  check('brightness: white measures 100 / 100', white?.mean === 100 && white?.peak === 100);
+  check('brightness: no pixels is null, not a number', ai.frameBrightness(new Uint8ClampedArray(0)) === null);
+  check('black frame: black is black', ai.isBlackFrame(black) === true);
+  check('black frame: a thin bright line on black is a picture', ai.isBlackFrame(line) === false && line.mean < ai.BLACK_FRAME.mean);
+  check('black frame: three hot pixels are not a picture', ai.isBlackFrame(speck) === true);
+  check('black frame: a dim room is not black', ai.isBlackFrame(dim) === false);
+  check('black frame: an unmeasured frame is not called black', ai.isBlackFrame(null) === false);
+  check('the measured line says BLACK only for a black frame',
+    /THE FRAME IS BLACK/.test(ai.brightnessLine(black)) && !/BLACK/.test(ai.brightnessLine(dim)));
+
+  reply({ params: {}, explanation: 'ok' });
+  await attempt(() => ai.reviewPreset('ink', ps, IMAGE, { brightness: black }));
+  check('review: the measurement is in the request', /MEASURED on this frame/.test(userText()) && /THE FRAME IS BLACK/.test(userText()));
+  check('review: a first look is not told it already failed', !/STILL BLACK/.test(userText()));
+  await attempt(() => ai.reviewPreset('ink', ps, IMAGE, { brightness: black, stillBlack: true }));
+  check('review: the second look is told to undo, not to tune', /STILL BLACK/.test(userText()) && /factory default/.test(userText()));
+  await attempt(() => ai.reviewPreset('ink', ps, IMAGE));
+  check('review: no measurement, no MEASURED line', !/MEASURED/.test(userText()));
+
+  // The model designs ON the defaults, so it has to be shown them.
+  const ref = ai.buildParamReference(ps);
+  check('reference: a default that is ON is shown as on', ref.includes('  feedback.active [0|1] =1'));
+  check('reference: a default that is off is shown as off', ref.includes('  blend.active [0|1] =0'));
+  check('reference: every line carries its default',
+    ref.split('\n').filter((l) => /^ {2}[a-z0-9]+\./.test(l)).every((l) => /\] =\S/.test(l)));
+
+  // The notes reach all four prompts, and name only real parameters.
+  const systems = {};
+  reply({ name: 'n', params: { 'layer.fg': noise }, explanation: 'e' });
+  await attempt(() => ai.generatePreset('x', ps)); systems.preset = sent.system;
+  reply({ variants: [{ name: 'n', params: { 'layer.fg': noise }, explanation: 'e' }] });
+  await attempt(() => ai.generatePresetVariants('x', ps)); systems.variants = sent.system;
+  reply({ params: { 'layer.fg': noise }, explanation: 'e' });
+  await attempt(() => ai.refinePreset('x', ps, null)); systems.refine = sent.system;
+  reply({ params: {}, explanation: 'e' });
+  await attempt(() => ai.reviewPreset('x', ps, IMAGE)); systems.review = sent.system;
+  for (const [k, sys] of Object.entries(systems)) {
+    check(`${k}: the prompt says how the picture is built`, /HOW THE PICTURE IS BUILT/.test(String(sys)) && /blend\.active 1/.test(String(sys)));
+  }
+  const src = readFileSync(resolve(root, 'src/ai/AIFeatures.js'), 'utf8');
+  const a = src.indexOf('const INSTRUMENT_NOTES = `');
+  const notes = src.slice(a, src.indexOf('`;', a));
+  const prefixes = new Set([...ps.params.keys()].map((id) => id.split('.')[0]));
+  const named = new Set([...notes.matchAll(/\b([a-z][a-z0-9]*)\.[A-Za-z][A-Za-z0-9.]*/g)]
+    .filter((m) => prefixes.has(m[1])).map((m) => m[0].replace(/\.+$/, '')));
+  const dead = [...named].filter((id) => !ps.get(id) && id !== 'feedback');
+  check(`notes: they name parameters (${named.size})`, a !== -1 && named.size >= 8);
+  check(`notes: every parameter they name is registered (${dead.join(', ') || 'none dead'})`, dead.length === 0);
+  // The gate the notes describe is the one Pipeline.js implements.
+  const pipe = readFileSync(resolve(root, 'src/core/Pipeline.js'), 'utf8');
+  check('notes: Pipeline still gates feedback on blend.active, feedback.active and mode 0',
+    /if \(!p\.get\('blend\.active'\)\.value\)/.test(pipe) && /else if \(!p\.get\('feedback\.active'\)\.value\)/.test(pipe) && /if \(fbMode === 0\)/.test(pipe));
+
+  // The panel measures what it sends, and a refine that blacks the screen is checked.
+  const main = readFileSync(resolve(root, 'src/main.js'), 'utf8');
+  check('panel: the frame it looks at is measured', /return captureMeasuredFrame\(\);/.test(main) && /captureOutputFrame\(VISION_W, 0\.6, true\)/.test(main));
+  check('panel: a still-black look gets a second, different turn', /stillBlack: true/.test(main));
+  check('panel: a refine that puts the screen out is checked', /isBlackFrame\(after\.brightness\) && !isBlackFrame\(frame\.brightness\)/.test(main));
+  check('panel: it says so when the screen is still black', /the picture is still black/.test(main));
+}
+
+const EXPECTED_CHECKS = 172;
 if (ran !== EXPECTED_CHECKS) {
   console.error(`FAIL audit-ai-state: ran ${ran} checks, expected ${EXPECTED_CHECKS} — a section was skipped or added without updating the count.`);
   process.exit(1);
