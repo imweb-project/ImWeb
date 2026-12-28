@@ -2393,19 +2393,25 @@ export function buildStateSnapshot(ps) {
   if (ps.get('keyer.active')?.value) parts.push('keyer active');
   if (ps.get('displace.amount')?.value > 0.05) parts.push(`displace=${ps.get('displace.amount').value.toFixed(2)}`);
   if (ps.get('blend.active')?.value) parts.push(`blend=${ps.get('blend.amount')?.value?.toFixed(2) ?? '?'}`);
-  const tm = ps.get('transfermode.mode')?.value;
-  if (tm && tm > 0) {
-    const modes = ['XOR','OR','AND','Multiply','Screen','Add','Difference','Exclusion',
-      'Overlay','Hardlight','Softlight','Dodge','Burn','Subtract','Divide'];
-    parts.push(`mode=${modes[tm-1] ?? tm}`);
+  // Every id below is checked against the registered parameters by
+  // tests/audit-ai-state.mjs. Eight of them once named parameters that had been
+  // renamed (effect.kaleid, effect.mirror, effect.pixsort, feedback.x/y,
+  // transfermode.mode, colorshift.amount): `ps.get(...)?.value` on a missing id
+  // is just undefined, so nothing failed — the Narrator simply never mentioned
+  // a kaleidoscope, a mirror, pixel sort, a blend mode or feedback drift.
+  // The blend-mode label is read off the parameter's own options, not a copy.
+  for (const [tag, id] of [['FG', 'layer.fg.blend'], ['BG', 'layer.bg.blend']]) {
+    const b = ps.get(id);
+    if (b?.value > 0) parts.push(`${tag} mode=${b.options?.[b.value] ?? b.value}`);
   }
-  if (ps.get('colorshift.amount')?.value > 0.05) parts.push('colorshift');
-  if (ps.get('effect.bloom')?.value)   parts.push('bloom');
-  if (ps.get('effect.kaleid')?.value)  parts.push('kaleidoscope');
-  if (ps.get('effect.mirror')?.value)  parts.push('quad-mirror');
-  if (ps.get('effect.strobe')?.value)  parts.push('strobe');
-  if (ps.get('effect.pixsort')?.value) parts.push('pixel-sort');
-  if (Math.abs(ps.get('feedback.x')?.value ?? 0) > 0.02 || Math.abs(ps.get('feedback.y')?.value ?? 0) > 0.02) {
+  if (ps.get('output.colorshift')?.value > 0.5) parts.push('colorshift');
+  if (ps.get('effect.bloom')?.value)        parts.push('bloom');
+  if (ps.get('effect.kaleidoscope')?.value) parts.push('kaleidoscope');
+  if (ps.get('effect.quadmirror')?.value)   parts.push('quad-mirror');
+  if (ps.get('effect.strobe')?.value)       parts.push('strobe');
+  if (ps.get('effect.pixelsort')?.value)    parts.push('pixel-sort');
+  if (ps.get('feedback.active')?.value
+    && (Math.abs(ps.get('feedback.hor')?.value ?? 0) > 0.5 || Math.abs(ps.get('feedback.ver')?.value ?? 0) > 0.5)) {
     parts.push('feedback-drift');
   }
   return parts.join(', ');
@@ -2416,7 +2422,7 @@ export function buildStateSnapshot(ps) {
 const COACH_SYSTEM = `You are a performance coach for ImWeb, a real-time video synthesis instrument.
 Given a 30-second snapshot of parameter activity, suggest ONE short actionable thing to try.
 Keep it under 12 words. Start with a verb. Be specific to ImWeb parameters and sources.
-Examples: "Try routing Noise to FG for more texture" or "Increase feedback.x to drift the frame"
+Examples: "Try routing Noise to FG for more texture" or "Increase feedback.hor to drift the frame"
 No preamble, no explanation, just the suggestion.`;
 
 const COACH_SEEING_SYSTEM = `You are a performance coach for ImWeb, a real-time video synthesis instrument.
@@ -2451,7 +2457,7 @@ export function buildActivitySnapshot(recentChanges, ps) {
   // an unsorted set still varies with insertion order.
   const ids = [...new Set(recentChanges.map(r => r.id))].sort();
   const changed   = ids.join(', ') || 'nothing';
-  const unchanged = ['keyer.active','displace.amount','blend.active','effect.bloom','effect.kaleid','effect.mirror']
+  const unchanged = ['keyer.active','displace.amount','blend.active','effect.bloom','effect.kaleidoscope','effect.quadmirror']
     .filter(id => !ids.includes(id))
     .join(', ');
   const fg = SOURCE_NAMES[ps.get('layer.fg').value] ?? '?';
