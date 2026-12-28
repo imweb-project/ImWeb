@@ -142,12 +142,23 @@ import clipLibrary from "./io/ClipLibrary.js";
 import movieLibrary from "./io/MovieLibrary.js";
 import { importImX } from "./io/ImXImporter.js";
 import { parseCubeFile } from "./io/CubeLoader.js";
+import { STATE_PROMPTS, STATE_PROMPTS_KEY } from "./ai/StatePrompts.js";
+import { attachDictation } from "./ui/Dictation.js";
+import { isPagedBinding } from "./controls/controlInput.js";
 import {
   AIFeatures,
   getApiKey,
   setApiKey,
   clearApiKey,
   generatePreset,
+  generatePresetVariants,
+  refinePreset,
+  reviewPreset,
+  suggestNext,
+  cleanSlateValues,
+  motionControllers,
+  isMotionType,
+  aiReady,
   generateShader,
   refineShader,
   narrateState,
@@ -9141,83 +9152,29 @@ void main() {
           )?.textContent || def,
       );
     }
-    // ── Dictation (Web Speech API) ──────────────────────────────────────────
-    // The button is rendered ONLY if the constructor exists, and the first
-    // start() failure reports itself in the status line. Both matter: the API
-    // object existing does not mean a browser's speech backend will answer
-    // (Brave has shipped the interface with the service disabled), and a mic
-    // button that looks live and returns nothing is worse than no button.
-    const aiMicBtn = aiModal.querySelector("#glsl-ai-mic");
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let _rec = null;
-    let _recOn = false;
-    let _recBase = ""; // prompt text as it stood when dictation started
-
-    function _micStop() {
-      _recOn = false;
-      aiMicBtn.classList.remove("active");
-      try { _rec?.stop(); } catch { /* already stopped */ }
-      if (aiStatusEl.classList.contains("listening")) {
-        aiStatusEl.className = "hidden";
-        aiStatusEl.textContent = "";
-      }
-    }
-
-    if (SpeechRec) {
-      aiMicBtn.classList.remove("hidden");
-      aiMicBtn.addEventListener("click", () => {
-        if (_recOn) return _micStop();
-        _rec = new SpeechRec();
-        // en-US rather than navigator.language: the prompt vocabulary is
-        // English shader jargon ("kaleidoscope", "luminance", "uParam"), and
-        // the model wants English anyway.
-        _rec.lang = "en-US";
-        _rec.continuous = true;      // a prompt is several phrases with pauses
-        _rec.interimResults = true;  // show it forming, so a misheard word is caught early
-        _recBase = aiPromptEl.value.trim();
-
-        _rec.onresult = (ev) => {
-          let finalTxt = "";
-          let interim = "";
-          for (let i = ev.resultIndex; i < ev.results.length; i++) {
-            const r = ev.results[i];
-            if (r.isFinal) finalTxt += r[0].transcript;
-            else interim += r[0].transcript;
+    // ── Dictation ───────────────────────────────────────────────────────────
+    // One implementation for every mic in the app (src/ui/Dictation.js): Web
+    // Speech where the browser's service answers, a local Whisper worker where
+    // it does not (Brave). The helper un-hides the button only if one of the
+    // two can work here. Status goes to this panel's own line; a Whisper
+    // "Transcribing…" uses the listening style, not .busy — .busy is for the
+    // state where the textarea is hidden, and here it must stay visible.
+    const _dictation = attachDictation({
+      button: aiModal.querySelector("#glsl-ai-mic"),
+      textarea: aiPromptEl,
+      onStatus: (kind, text) => {
+        if (kind === "idle") {
+          if (aiStatusEl.classList.contains("listening")) {
+            aiStatusEl.className = "hidden";
+            aiStatusEl.textContent = "";
           }
-          if (finalTxt) _recBase = `${_recBase} ${finalTxt.trim()}`.trim();
-          aiPromptEl.value = `${_recBase} ${interim.trim()}`.trim();
-        };
-        _rec.onerror = (ev) => {
-          _recOn = false;
-          aiMicBtn.classList.remove("active");
-          const why =
-            {
-              "not-allowed": "Microphone permission denied — allow it for this page.",
-              "service-not-allowed":
-                "This browser's speech service is unavailable (Brave disables it by default). Type the prompt instead.",
-              network:
-                "Speech recognition needs network access and got none. Type the prompt instead.",
-              "no-speech": "Didn't catch anything — try again, closer to the mic.",
-              "audio-capture": "No microphone found.",
-            }[ev.error] ?? `Dictation failed (${ev.error}). Type the prompt instead.`;
-          aiStatusEl.className = "error";
-          aiStatusEl.textContent = why;
-        };
-        // Fires on its own after a long silence as well as on stop()
-        _rec.onend = () => { if (_recOn) _micStop(); };
-
-        try {
-          _rec.start();
-          _recOn = true;
-          aiMicBtn.classList.add("active");
-          aiStatusEl.className = "listening";
-          aiStatusEl.textContent = "🎤 Listening — click the mic again when done.";
-        } catch (e) {
-          aiStatusEl.className = "error";
-          aiStatusEl.textContent = `Could not start dictation: ${e.message}`;
+          return;
         }
-      });
-    }
+        aiStatusEl.className = kind === "error" ? "error" : "listening";
+        aiStatusEl.textContent = text;
+      },
+    });
+    const _micStop = () => _dictation.stop();
 
     aiUndoBtn.addEventListener("click", () => {
       if (!_aiUndo) return;
@@ -12499,79 +12456,504 @@ void main() {
   })();
 
   // ── Feature 1: AI State Generator ─────────────────────────────────────────
+  //
+  // Four moves, one text box:
+  //   New state    a look from a description, on a CLEAN SLATE (cleanSlateValues),
+  //                then one look at the picture it made (reviewPreset)
+  //   Refine       ONE change to what is live, judged against the frame
+  //   Surprise me  three next moves proposed from the frame; a click refines
+  //   ×3           New state as three different readings, auditioned to thumbnails
+  //
+  // Everything lands through presetMgr.recallLive(), so a generated look obeys
+  // what a state tile obeys — the morph, the locks, Back. The old path wrote
+  // ps.set() over whatever was live: no morph, no way back, and a keyer left
+  // over from the previous patch silently broke the new look.
+  //
+  // A look may also MOVE: the model can set up to four parameters under an LFO
+  // or a random (motionControllers). That rides the same recall as a controller
+  // bag, so it is saved with the State and undone by Back. No control of its
+  // own — "hold still", "slower", "let the hue drift" are Refine instructions.
   (() => {
     const container = document.getElementById("ai-preset-ui");
     if (!container) return;
 
     container.innerHTML = `
-      <div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
-        <div style="font-size:10px;color:var(--text-2);font-family:var(--mono);">
-          AI State Generator — describe a visual mood or look:
+      <div class="ai-state">
+        <div class="ai-state-row">
+          <select id="ai-state-starter" class="ai-state-starter" title="Fill the box with a starting prompt — it does not run until you press New state"></select>
+          <button id="ai-state-starter-save" class="import-btn" title="Save the text in the box as one of your own prompts">＋</button>
+          <button id="ai-state-starter-del" class="import-btn" title="Delete the selected prompt (your own only)" disabled>✕</button>
         </div>
         <textarea id="ai-preset-input" class="ai-text-input"
-          placeholder="e.g. slow organic ocean, aggressive glitch rhythm, dreamy feedback vortex…"
-          rows="2"></textarea>
-        <div style="display:flex;gap:4px;">
-          <button id="ai-preset-btn" class="import-btn" style="flex:1;">✦ Generate State</button>
+          placeholder="Describe a look — or a change to the one on screen…"
+          rows="3"></textarea>
+        <div class="ai-state-row">
+          <button id="ai-state-mic" class="import-btn hidden" title="Dictate the prompt">🎤</button>
+          <button id="ai-preset-btn" class="import-btn ai-state-grow" title="A new look from the description. Every visual parameter goes back to its default first; Back returns to what you had.">✦ New state</button>
+          <label class="ai-state-x3" title="Three different readings of the description, shown as thumbnails to choose from. Each one flashes on the output for a moment while its thumbnail is taken.">
+            <input type="checkbox" id="ai-state-x3"> ×3
+          </label>
+        </div>
+        <div class="ai-state-row">
+          <button id="ai-state-refine" class="import-btn ai-state-grow" title="Apply the text as ONE change to the look that is on screen">✎ Refine</button>
+          <button id="ai-state-surprise" class="import-btn ai-state-grow" title="Let the AI look at the picture and propose three next moves">✧ Surprise me</button>
+        </div>
+        <div class="ai-state-row">
+          <button id="ai-state-back" class="import-btn ai-state-grow" title="Back to what was on screen before the last change — press again to flip">↶ Back</button>
+          <button id="ai-state-save" class="import-btn ai-state-grow" title="Save what is on screen as a State in the next free tile (same as Shift+S)">Save</button>
           <button id="ai-settings-btn-inline" class="import-btn" title="API Settings">⚙ API</button>
         </div>
         <div id="ai-preset-result" class="ai-result hidden"></div>
+        <div id="ai-state-choices" class="ai-state-choices hidden"></div>
       </div>
     `;
 
-    document
-      .getElementById("ai-preset-btn")
-      ?.addEventListener("click", async () => {
-        const input = document.getElementById("ai-preset-input");
-        const result = document.getElementById("ai-preset-result");
-        const btn = document.getElementById("ai-preset-btn");
-        const desc = input.value.trim();
-        if (!desc) return;
+    const $ = (id) => document.getElementById(id);
+    const input = $("ai-preset-input");
+    const result = $("ai-preset-result");
+    const choices = $("ai-state-choices");
+    const starterSel = $("ai-state-starter");
+    const starterDel = $("ai-state-starter-del");
+    const x3 = $("ai-state-x3");
+    const BTN = {
+      gen: $("ai-preset-btn"), refine: $("ai-state-refine"),
+      surprise: $("ai-state-surprise"), back: $("ai-state-back"), save: $("ai-state-save"),
+    };
+    const LABEL = Object.fromEntries(Object.entries(BTN).map(([k, b]) => [k, b.textContent]));
 
-        if (!getApiKey()) {
-          result.textContent = "⚠ No API key set — click ⚙ in the status bar.";
-          result.classList.remove("hidden");
+    // What the look on screen was asked for, and what the model called it.
+    // Memory only — like "back", it describes this sitting, not a stored state.
+    let lastDesc = "";
+    let lastName = "";
+    let busy = false;
+    // ×3: the auditioned variants of the last New state.
+    let variants = []; // [{ name, params, explanation, values, thumb, reviewed }]
+
+    const X3_KEY = "imweb.aiStateX3";
+    try { x3.checked = localStorage.getItem(X3_KEY) === "1"; } catch { /* private mode */ }
+    x3.addEventListener("change", () => {
+      try { localStorage.setItem(X3_KEY, x3.checked ? "1" : "0"); } catch { /* quota */ }
+    });
+
+    // ── Status line ────────────────────────────────────────────────────────
+    function say(text, kind = "") {
+      result.textContent = text;
+      result.classList.toggle("hidden", !text);
+      result.classList.toggle("error", kind === "error");
+    }
+    function sayError(err) {
+      say(err?.message === "no-key"
+        ? "⚠ No API key — click ⚙ API."
+        : `✗ ${err?.message ?? err}`, "error");
+    }
+    function setBusy(which, text) {
+      busy = !!which;
+      for (const [k, b] of Object.entries(BTN)) {
+        b.disabled = busy;
+        b.textContent = k === which ? text : LABEL[k];
+      }
+      if (!busy) syncBack();
+    }
+    function syncBack() { if (!busy) BTN.back.disabled = !presetMgr.canGoBack; }
+    syncBack();
+    presetMgr.addEventListener("stateSaved", syncBack);
+    ps.addEventListener("stateRestored", syncBack);
+
+    /**
+     * Run one AI action behind the busy state; never two at once.
+     *
+     * `settle` waits out a morph that is still running before `fn` reads
+     * anything. Found by driving the built app: New state pressed within the
+     * 2 s morph of a Refine took its back-point MID-MORPH (displace 4.36 on its
+     * way from 0 to 42), so Back returned to a look that had never been on
+     * screen as a look — and a Refine pressed there would have sent the model
+     * a half-morphed patch and a half-morphed frame as "the current look".
+     * Choosing a variant reads no live value the morph moves, so it skips the
+     * wait and A/B/C flipping stays immediate.
+     */
+    async function run(which, label, fn, { settle = true } = {}) {
+      if (busy) return;
+      // aiReady(), not getApiKey(): a provider that needs no key (Ollama) is ready.
+      if (!aiReady()) { say("⚠ No AI provider set up — click ⚙ API.", "error"); return; }
+      dictation.stop();
+      setBusy(which, label);
+      try {
+        if (settle) await morphDone();
+        await fn();
+      }
+      catch (err) { sayError(err); }
+      finally { setBusy(null); }
+    }
+
+    // ── Applying a patch ───────────────────────────────────────────────────
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    /** Frames actually drawn — rAF, raced against a timeout so a hidden tab cannot hang it. */
+    const frames = async (n) => {
+      for (let i = 0; i < n; i++) {
+        await Promise.race([new Promise((r) => requestAnimationFrame(r)), sleep(120)]);
+      }
+    };
+    /** Wait out a state morph. Capped: a hidden tab never ticks one to the end. */
+    async function morphDone() {
+      // A hidden tab does not tick the morph at all; waiting would only stall.
+      for (let t = 0; presetMgr.morphing && !document.hidden && t < 300; t++) await sleep(100);
+    }
+
+    /**
+     * Put `patch` on screen over `baseValues`. recallLive carries the values
+     * that are state; a 'global'-group parameter (BPM, morph speed…) is not
+     * state and would be dropped by the recall, so those are written directly.
+     */
+    async function land(baseValues, patch, { clean = false, motion = null, ...opts } = {}) {
+      const values = { ...baseValues };
+      const direct = [];
+      for (const [id, v] of Object.entries(patch)) {
+        if (ps.get(id)?.group === "global") direct.push([id, v]);
+        else values[id] = v;
+      }
+      // The look's movement rides the same recall as its values: applied by the
+      // code that restores a saved state's LFOs, so Back undoes it and Save
+      // keeps it. A clean slate also takes the previous look's movement off.
+      const controllers = motionControllers(ps, ps.serializeStateControllers(), motion, { clean });
+      await presetMgr.recallLive(values, { ...opts, controllers });
+      for (const [id, v] of direct) ps.set(id, v);
+      // A layer routed to Camera with the camera off is a black frame, and the
+      // clean slate routes all three there. Read from `values`, not from ps: a
+      // morph may not have written the layers yet. Only for a clean slate — a
+      // Refine must not switch on a camera the performer turned off.
+      if (clean && ["layer.fg", "layer.bg", "layer.ds"].some((id) => values[id] === 0)) _ensureCamera();
+      syncBack();
+    }
+
+    /**
+     * "12 params, 2 moving, 1 clamped, 2 ignored" + the caveats that explain a
+     * look that did not hold. Called AFTER land(): what moves is counted off
+     * the parameters themselves, not off what was asked for — a movement laid
+     * on a knob the desk owns is refused by the recall, and saying "moving"
+     * there would be a claim about the request, not about the picture.
+     */
+    function tally(r) {
+      const ids = Object.keys(r.params);
+      let msg = `${ids.length} param${ids.length === 1 ? "" : "s"}`;
+      const asked = Object.entries(r.motion ?? {});
+      const starts = asked.filter(([, m]) => m !== null).map(([id]) => id);
+      const moving = starts.filter((id) => isMotionType(ps.get(id)?.controller?.type));
+      const stopped = asked.filter(([id, m]) => m === null && !isMotionType(ps.get(id)?.controller?.type));
+      if (moving.length) msg += `, ${moving.length} moving`;
+      if (stopped.length) msg += `, ${stopped.length} stilled`;
+      if (starts.length > moving.length) msg += `, ${starts.length - moving.length} could not move (a knob holds it)`;
+      if (r.clamped?.length) msg += `, ${r.clamped.length} clamped`;
+      if (r.rejected?.length) msg += `, ${r.rejected.length} ignored`;
+      // A generator (LFO, Random, Expr) writes its parameter every frame, so a
+      // value set under one is overwritten at once. Said, or the look seems
+      // broken — except where this patch itself set the parameter moving.
+      const driven = ids.filter((id) => {
+        const c = ps.get(id)?.controller;
+        return c && !isPagedBinding(c.type) && !moving.includes(id);
+      });
+      if (driven.length) msg += `, ${driven.length} under a controller (may not hold)`;
+      if (r.rejected?.length) console.warn("[ai-state] ignored:", r.rejected);
+      return msg;
+    }
+
+    const seeing = () => !!getVisionConfig().state;
+    /** The frame for the AI, or null — vision off, hidden tab, or a tainted canvas. */
+    function look() {
+      if (!seeing() || document.hidden) return null;
+      return captureVisionFrame();
+    }
+
+    /**
+     * The one check after a New state: wait for the picture to arrive, show it
+     * to the model with the description, apply whatever it corrects. The
+     * correction is written WITHOUT a new back-point, so Back always returns to
+     * before the New state, never to its uncorrected half.
+     * Returns { note, params } — the status line and what it changed. Never
+     * throws: a failed check must not take the generated look down with it.
+     */
+    async function review(desc) {
+      if (!seeing()) return { note: "", params: {} };
+      await morphDone();
+      await sleep(600); // feedback and slow sources need a moment to settle
+      await frames(2);
+      const frame = look();
+      if (!frame) return { note: "\n(picture not checked — the frame could not be read)", params: {} };
+      try {
+        const fix = await reviewPreset(desc, ps, frame);
+        const n = Object.keys(fix.params).length;
+        if (!n) return { note: "\n✓ checked the picture: looks right", params: {} };
+        for (const [id, v] of Object.entries(fix.params)) ps.set(id, v);
+        return { note: `\n✓ checked the picture: adjusted ${n} — ${fix.explanation}`, params: fix.params };
+      } catch (err) {
+        return { note: `\n(picture not checked — ${err?.message ?? err})`, params: {} };
+      }
+    }
+
+    // ── New state ──────────────────────────────────────────────────────────
+    function clearChoices() {
+      variants = [];
+      choices.innerHTML = "";
+      choices.classList.add("hidden");
+    }
+
+    async function newState() {
+      const desc = input.value.trim();
+      if (!desc) { say("Describe a look first — or pick one from “Start from…”."); return; }
+      await run("gen", "⏳ Designing…", async () => {
+        clearChoices();
+        say("");
+        if (x3.checked) return newVariants(desc);
+        const r = await generatePreset(desc, ps);
+        await land(cleanSlateValues(ps), r.params, { clean: true, motion: r.motion, name: r.name });
+        lastDesc = desc;
+        lastName = r.name;
+        const head = `✦ ${r.name ? `${r.name} — ` : ""}${r.explanation} (${tally(r)})`;
+        say(seeing() ? `${head}\n… checking the picture` : head);
+        say(head + (await review(desc)).note);
+      });
+    }
+
+    /**
+     * ×3: three readings in one call, then an audition — each is snapped on
+     * screen just long enough to photograph, which is VISIBLE on the output.
+     * The first is left up. One back-point for the whole audition, taken
+     * before it, so Back returns to what was live before New state.
+     */
+    async function newVariants(desc) {
+      const { variants: got, dropped } = await generatePresetVariants(desc, ps, 3);
+      if (dropped.length) console.warn("[ai-state] dropped:", dropped);
+      const slate = cleanSlateValues(ps);
+      BTN.gen.textContent = "⏳ Auditioning…";
+      for (let i = 0; i < got.length; i++) {
+        const v = got[i];
+        // Only the first audition sets "back"; the rest must not overwrite it.
+        await land(slate, v.params, { clean: true, motion: v.motion, snap: true, keepBack: i > 0, name: v.name });
+        await sleep(450);
+        await frames(3);
+        let thumb = "";
+        // A tainted canvas (a cross-origin movie in the chain) throws on
+        // readback. The variant is still usable — it just has no picture.
+        try { thumb = capturePresetThumb(); } catch { /* name-only button */ }
+        variants.push({ ...v, thumb, reviewed: false });
+      }
+      lastDesc = desc;
+      drawVariants();
+      await pickVariant(0, { announce: false });
+      say(`✦ ${variants.length} readings of “${desc}” — click a thumbnail to compare.` +
+        (dropped.length ? `\n(${dropped.length} unusable variant${dropped.length === 1 ? "" : "s"} left out)` : ""));
+    }
+
+    function drawVariants() {
+      choices.innerHTML = "";
+      choices.classList.remove("hidden");
+      variants.forEach((v, i) => {
+        const b = document.createElement("button");
+        b.className = "ai-state-variant";
+        b.title = v.explanation;
+        if (v.thumb) {
+          const img = document.createElement("img");
+          img.src = v.thumb;
+          img.alt = "";
+          b.appendChild(img);
+        }
+        const cap = document.createElement("span");
+        cap.textContent = v.name;
+        b.appendChild(cap);
+        b.addEventListener("click", () => run("gen", "⏳ Loading…", () => pickVariant(i), { settle: false }));
+        choices.appendChild(b);
+      });
+    }
+
+    /**
+     * Put a variant up. Morphs like a state; keeps the audition's back-point.
+     * The picture is checked once per variant, the first time it is chosen —
+     * three checks up front would pay for two looks nobody picked.
+     */
+    async function pickVariant(i, { announce = true } = {}) {
+      const v = variants[i];
+      if (!v) return;
+      // The slate is re-taken, not cached: sound, MIDI and anything else the
+      // AI cannot write may have moved since the audition and must not be
+      // dragged back by a click on a thumbnail.
+      await land(cleanSlateValues(ps), v.params, { clean: true, motion: v.motion, keepBack: true, name: v.name });
+      lastName = v.name;
+      [...choices.children].forEach((el, k) => el.classList.toggle("active", k === i));
+      if (!announce) return;
+      const head = `✦ ${v.name} — ${v.explanation} (${tally(v)})`;
+      if (v.reviewed) { say(head); return; }
+      v.reviewed = true;
+      say(seeing() ? `${head}\n… checking the picture` : head);
+      const { note, params: fix } = await review(lastDesc);
+      // A correction belongs to this variant from now on, so choosing it again
+      // does not undo the fix.
+      Object.assign(v.params, fix);
+      say(head + note);
+    }
+
+    // ── Refine ─────────────────────────────────────────────────────────────
+    /**
+     * `instruction` is given by a Surprise-me button; otherwise the box is
+     * read. Resolves true when the picture changed.
+     */
+    async function refine(instruction) {
+      const text = (instruction ?? input.value).trim();
+      if (!text) { say("Say what should change — “darker”, “slower, more blue”…"); return false; }
+      let changed = false;
+      await run("refine", "⏳ Refining…", async () => {
+        const frame = look();
+        const r = await refinePreset(text, ps, frame, lastDesc);
+        // "It already is that" is an answer, not a fault: say so plainly, take
+        // no back-point (nothing moved), and leave the picture alone.
+        if (r.unchanged) {
+          say(`Nothing to change${r.explanation ? ` — ${r.explanation}` : ""}\nAsk for something different, or press ✧ Surprise me for new ideas.`);
           return;
         }
-
-        btn.textContent = "⏳ Generating…";
-        btn.disabled = true;
-        result.classList.add("hidden");
-
-        try {
-          // ps is passed in: the reference and the validation both derive from
-          // it, so the prompt cannot advertise an id the instrument lacks.
-          const { params, explanation, rejected, clamped } =
-            await generatePreset(desc, ps);
-          // Everything here is already validated against ps — ids exist, types
-          // and ranges are enforced upstream — so nothing is silently skipped.
-          for (const [id, val] of Object.entries(params)) ps.set(id, val);
-          const applied = Object.keys(params).length;
-          let msg = `✦ ${explanation} (${applied} params set`;
-          if (clamped.length) msg += `, ${clamped.length} clamped`;
-          // Rejections were previously invisible: the apply loop skipped an
-          // unresolvable id and the count still read as a success.
-          if (rejected.length) msg += `, ${rejected.length} ignored`;
-          msg += ")";
-          if (rejected.length) msg += `\n⚠ ignored: ${rejected.join(", ")}`;
-          result.textContent = msg;
-          result.classList.remove("hidden");
-          result.style.color = "";
-          if (rejected.length) console.warn("[ai-preset] ignored:", rejected);
-        } catch (err) {
-          result.textContent =
-            err.message === "no-key"
-              ? "⚠ No API key — click ⚙ in the status bar."
-              : `✗ ${err.message}`;
-          result.classList.remove("hidden");
-          result.style.color = "var(--red, #e05)";
-        } finally {
-          btn.textContent = "✦ Generate State";
-          btn.disabled = false;
-        }
+        changed = true;
+        // The thumbnails describe the looks as generated; an edited one is no
+        // longer any of them.
+        [...choices.children].forEach((el) => el.classList.remove("active"));
+        await land(ps.captureState(), r.params, { motion: r.motion, name: lastName });
+        say(`✎ ${r.explanation} (${tally(r)}${frame ? "" : ", without seeing the picture"})`);
       });
+      return changed;
+    }
 
-    document.getElementById("ai-settings-btn-inline")?.addEventListener("click", (e) => {
+    // ── Surprise me ────────────────────────────────────────────────────────
+    async function surprise() {
+      await run("surprise", "⏳ Looking…", async () => {
+        const frame = look();
+        const { suggestions } = await suggestNext(ps, frame);
+        clearChoices();
+        choices.classList.remove("hidden");
+        for (const s of suggestions) {
+          const b = document.createElement("button");
+          b.className = "import-btn ai-state-suggestion";
+          b.textContent = s.label;
+          b.title = s.instruction;
+          // The box is the performer's own text and is left alone; the
+          // instruction is in the button's tooltip and the result line.
+          // A move that was applied is marked and disabled: these three were
+          // proposed for the picture as it WAS, so pressing the same one again
+          // could only come back as "already done".
+          b.addEventListener("click", async () => {
+            if (await refine(s.instruction)) {
+              b.disabled = true;
+              b.textContent = `✓ ${s.label}`;
+            }
+          });
+          choices.appendChild(b);
+        }
+        say(`✧ Three next moves${frame ? "" : " (from the patch alone — the picture could not be read)"} — click one to apply it.`);
+      });
+    }
+
+    // ── Starter prompts ────────────────────────────────────────────────────
+    // Built-ins live in code (StatePrompts.js); the user's own are per-origin
+    // localStorage, `user:`-prefixed in the menu — the same split, and the same
+    // "lost presets usually means a different port" caveat, as the GLSL bank.
+    const loadOwn = () => {
+      try {
+        const a = JSON.parse(localStorage.getItem(STATE_PROMPTS_KEY) ?? "[]");
+        return Array.isArray(a) ? a.filter((p) => p?.name && p?.prompt) : [];
+      } catch { return []; }
+    };
+    const saveOwn = (list) => {
+      try { localStorage.setItem(STATE_PROMPTS_KEY, JSON.stringify(list)); return true; }
+      catch { return false; }
+    };
+    function buildStarters(select = "") {
+      const own = loadOwn();
+      starterSel.innerHTML = "";
+      const add = (parent, value, label) => {
+        const o = document.createElement("option");
+        o.value = value;
+        o.textContent = label;
+        parent.appendChild(o);
+      };
+      add(starterSel, "", "Start from…");
+      if (own.length) {
+        const g = document.createElement("optgroup");
+        g.label = "Yours";
+        own.forEach((p, i) => add(g, `user:${i}`, p.name));
+        starterSel.appendChild(g);
+      }
+      const g = document.createElement("optgroup");
+      g.label = "Starting points";
+      STATE_PROMPTS.forEach((p, i) => add(g, `builtin:${i}`, p.name));
+      starterSel.appendChild(g);
+      starterSel.value = select;
+      starterDel.disabled = !select.startsWith("user:");
+    }
+    buildStarters();
+    starterSel.addEventListener("change", () => {
+      const [kind, i] = starterSel.value.split(":");
+      const p = kind === "user" ? loadOwn()[+i] : kind === "builtin" ? STATE_PROMPTS[+i] : null;
+      if (p) input.value = p.prompt;
+      starterDel.disabled = kind !== "user";
+    });
+    $("ai-state-starter-save").addEventListener("click", () => {
+      const text = input.value.trim();
+      if (!text) { say("Nothing to save — the box is empty."); return; }
+      const name = prompt("Name this prompt:", lastName || text.slice(0, 28))?.trim();
+      if (!name) return;
+      const own = loadOwn();
+      const at = own.findIndex((p) => p.name === name);
+      if (at === -1) own.push({ name, prompt: text }); else own[at] = { name, prompt: text };
+      if (!saveOwn(own)) { say("✗ Could not save the prompt (browser storage is full or blocked).", "error"); return; }
+      buildStarters(`user:${at === -1 ? own.length - 1 : at}`);
+      say(`Saved “${name}” to your prompts.`);
+    });
+    starterDel.addEventListener("click", () => {
+      const [kind, i] = starterSel.value.split(":");
+      if (kind !== "user") return;
+      const own = loadOwn();
+      const gone = own.splice(+i, 1)[0];
+      if (!gone || !confirm(`Delete your prompt “${gone.name}”?`)) return;
+      saveOwn(own);
+      buildStarters();
+    });
+
+    // ── Wiring ─────────────────────────────────────────────────────────────
+    const dictation = attachDictation({
+      button: $("ai-state-mic"),
+      textarea: input,
+      onStatus: (kind, text) => {
+        if (kind === "idle") { if (result.dataset.mic) { delete result.dataset.mic; say(""); } return; }
+        result.dataset.mic = "1";
+        say(text, kind === "error" ? "error" : "");
+        if (kind === "error") delete result.dataset.mic;
+      },
+    });
+
+    BTN.gen.addEventListener("click", () => newState());
+    BTN.refine.addEventListener("click", () => refine());
+    BTN.surprise.addEventListener("click", () => surprise());
+    BTN.back.addEventListener("click", async () => {
+      if (busy || !presetMgr.canGoBack) return;
+      await presetMgr.recallBack();
+      [...choices.children].forEach((el) => el.classList.remove("active"));
+      say("↶ Back — press again to return.");
+    });
+    BTN.save.addEventListener("click", async () => {
+      if (busy) return;
+      const idx = await quickSaveState();
+      if (idx == null) { say("✗ No free tile in this bank — delete a State or switch bank.", "error"); return; }
+      // The model's name goes on the tile it made. A look the AI did not make
+      // (lastName is empty) is saved exactly as Shift+S saves it.
+      const bank = presetMgr.current;
+      if (lastName && bank?.states[idx]) {
+        bank.states[idx].name = lastName;
+        await bank.save?.();
+        presetMgr.dispatchEvent(new CustomEvent("stateSaved",
+          { detail: { presetIndex: presetMgr.currentIdx, stateIndex: idx } }));
+      }
+      say(`Saved to State ${idx}${lastName ? ` as “${lastName}”` : ""}.`);
+    });
+    // A recall from a tile, a bank switch or a project load puts something
+    // else on screen: the name and description no longer describe it.
+    presetMgr.addEventListener("stateRecalled", () => { if (!busy) { lastName = ""; lastDesc = ""; } });
+
+    $("ai-settings-btn-inline")?.addEventListener("click", (e) => {
       document.getElementById("ai-settings-panel")?.classList.toggle("hidden");
       e.stopPropagation();
     });

@@ -5471,6 +5471,8 @@ export function buildAISettingsPanel(ai, panelEl) {
       'Send the current output frame with each narration — it describes the picture instead of the patch.'),
     visionToggle('Coach sees canvas', 'coach',
       'Send the current output frame with each coaching tip — it can judge the image, not just your recent edits.'),
+    visionToggle('State generator sees canvas', 'state',
+      'AI State Generator: send the output frame with Refine and Surprise me, and check each New state once against the picture it made. Only when you press a button — never on a timer.'),
   );
   panelEl.appendChild(row('Canvas vision', visRow));
   const visNote = document.createElement('div');

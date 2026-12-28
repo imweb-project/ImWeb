@@ -4742,6 +4742,113 @@ body.fullscreen-output #app {
     border-color: var(--red-dim);
 }
 
+/* AI State Generator — rows of equal-height buttons under one prompt box */
+.ai-state {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ai-state .ai-text-input,
+.ai-state .ai-result {
+    margin: 0;
+}
+.ai-state-row {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+}
+.ai-state-row .import-btn {
+    white-space: nowrap;
+    text-align: center;
+}
+.ai-state-row .import-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.ai-state-grow {
+    flex: 1;
+}
+.ai-state-starter {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-1);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 4px;
+}
+.ai-state-x3 {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-1);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    cursor: pointer;
+    user-select: none;
+}
+#ai-state-mic.hidden {
+    display: none;
+}
+#ai-state-mic.active {
+    color: var(--red, #e05);
+    border-color: var(--red, #e05);
+}
+/* Variant thumbnails and Surprise-me suggestions share one strip. */
+.ai-state-choices {
+    display: flex;
+    gap: 4px;
+}
+.ai-state-choices.hidden {
+    display: none;
+}
+.ai-state-variant {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-1);
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+}
+.ai-state-variant img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    display: block;
+    border-radius: 2px;
+}
+.ai-state-variant span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ai-state-variant.active {
+    border-color: var(--accent);
+    color: var(--text-0);
+}
+.ai-state-suggestion:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.ai-state-suggestion {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.3;
+}
+
 /* Parameter Narrator overlay — text at bottom of output canvas */
 #ai-narrator-overlay {
     position: absolute;

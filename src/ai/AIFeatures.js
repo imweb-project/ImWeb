@@ -143,7 +143,10 @@ function buildDefaultConfig() {
     // Vision is OFF by default. It is a real cost step — an image is worth
     // roughly a thousand input tokens — and the narrator fires on a timer, so
     // defaulting it on would quietly spend money on an idle patch.
-    vision:   { narrator: false, coach: false, shader: false },
+    // `state` is ON by default, unlike the other three: the State Generator only
+    // looks when a button is pressed, so it cannot spend money on an idle patch
+    // the way a narrator on a timer can.
+    vision:   { narrator: false, coach: false, shader: false, state: true },
   };
 }
 
@@ -1182,25 +1185,177 @@ export async function explainParam(facts) {
   return text;
 }
 
+/** Value rules shared by every prompt that writes parameters. One origin. */
+const PATCH_VALUE_RULES = `- Use ONLY ids from the reference above, spelled exactly. An id that is not in
+  the list does nothing at all.
+- For a SELECT, write the INTEGER index, not the label ("layer.fg": 5, not "Noise").
+- Booleans are 0 or 1, never true/false.
+- Keep every value inside the stated range.`;
+
+/**
+ * How a patch asks for MOVEMENT. One origin, like the value rules: generate,
+ * variants and refine all carry it, and a wave name or a limit that differed
+ * between them would be validated against a table only one of them matches.
+ * The wave names and the limits are interpolated from MOTION_WAVES / MOTION_HZ /
+ * MOTION_MAX below — the prompt cannot promise what the validator refuses.
+ */
+function motionRules() {
+  return `MOTION — optional. Parameters that should move on their own:
+  "motion": { "param.id": { "wave": "sine", "hz": 0.1, "min": 20, "max": 60 } }
+- wave: ${Object.keys(MOTION_WAVES).join(' | ')}. "random" jumps to a new value
+  and glides there; the others repeat.
+- hz: cycles per second, ${MOTION_HZ.min} to ${MOTION_HZ.max}. 0.05–0.3 is a slow drift, around 1 a
+  pulse. min / max: the range it sweeps, in the parameter's own units.
+- Only a parameter with a numeric range can move — never one with a list of
+  options, and never an on/off switch.
+- At most ${MOTION_MAX}. Movement is seasoning: give it to the one or two parameters that
+  make the look feel alive (a hue, a displacement, an offset, a rotation). A
+  look that should hold still needs none — leave "motion" out entirely.
+- A moving parameter ignores its entry in "params": the motion's range decides.`;
+}
+
+/**
+ * What "a new state" starts from. The instrument is reset before the patch is
+ * applied (cleanSlateValues, below), and the model has to be TOLD so: before
+ * this it designed on top of whatever was live, so a keyer or a colour shift
+ * left over from the previous look silently broke the new one.
+ */
+const CLEAN_SLATE_NOTE = `THE INSTRUMENT IS RESET BEFORE YOUR PATCH IS APPLIED: every parameter in the
+reference goes back to its factory default (effects off, a plain picture) and
+all three layers are routed to Camera (index 0). Nothing is left over from the
+previous look, and nothing is left moving — so write EVERY parameter the look
+depends on, and nothing else.`;
+
 function presetSystem(paramReference) {
   return `You are an ImWeb parameter designer. ImWeb is a real-time video synthesis instrument.
 
 ${paramReference}
+${CLEAN_SLATE_NOTE}
+
 The user describes a visual look or mood. Respond with ONLY a JSON object — no
 markdown fences, no prose before or after:
 {
+  "name": "Two or three words naming the look",
   "params": { "param.id": value, ... },
+  "motion": { "param.id": { "wave": "sine", "hz": 0.1, "min": 20, "max": 60 } },
   "explanation": "One sentence describing what you set and why."
 }
 Rules:
-- Use ONLY ids from the reference above, spelled exactly. An id that is not in
-  the list does nothing at all.
-- For a SELECT, write the INTEGER index, not the label ("layer.fg": 5, not "Noise").
-- Booleans are 0 or 1, never true/false.
-- Keep every value inside the stated range.
+${PATCH_VALUE_RULES}
 - Set only the parameters that matter for the look — a focused patch reads
   better than a hundred tweaks. Route the sources first (layer.fg / layer.bg /
-  layer.ds), then shape them.`;
+  layer.ds), then shape them.
+- Prefer sources that need no media loaded (Camera, Noise, 3D, Analog, Growth…)
+  unless the description asks for a movie, a still or text.
+
+${motionRules()}`;
+}
+
+function variantsSystem(paramReference, n) {
+  return `You are an ImWeb parameter designer. ImWeb is a real-time video synthesis instrument.
+
+${paramReference}
+${CLEAN_SLATE_NOTE}
+
+The user describes a visual look or mood. Design ${n} DIFFERENT readings of it —
+not ${n} settings of one idea. Vary what carries the look: a different source, a
+different mechanism (feedback / keying / displacement / colour), a different
+density or pace. Each is applied on its own, from the same reset.
+Respond with ONLY a JSON object — no markdown fences, no prose before or after:
+{
+  "variants": [
+    { "name": "Two or three words", "params": { "param.id": value, ... },
+      "motion": { "param.id": { "wave": "sine", "hz": 0.1, "min": 20, "max": 60 } },
+      "explanation": "One sentence: what makes this reading different." },
+    ...
+  ]
+}
+Rules:
+${PATCH_VALUE_RULES}
+- Exactly ${n} variants, each a complete patch on its own.
+- Keep each one focused — the parameters that matter, not a hundred tweaks.
+  Route the sources first (layer.fg / layer.bg / layer.ds), then shape them.
+- Prefer sources that need no media loaded (Camera, Noise, 3D, Analog, Growth…)
+  unless the description asks for a movie, a still or text.
+
+${motionRules()}
+- "motion" is per variant, and one way the readings can differ: the same
+  picture still, drifting, or pulsing is three different looks.`;
+}
+
+/**
+ * Refine mode — the patch twin of REFINE_SYSTEM on the shader side, and it
+ * exists for the same reason: asked to change one thing, a model with no
+ * instruction to the contrary starts over.
+ */
+function refineSystem(paramReference, seeing) {
+  return `You EDIT the patch that is live on ImWeb, a real-time video synthesis instrument.
+
+${paramReference}
+You are given the CURRENT PATCH — every parameter that differs from its default;
+anything not listed is at its default — and ONE instruction. Parameters under
+MOVING are being driven by a controller: their value is wherever it happens to
+be right now, and only their motion can be edited.
+Respond with ONLY a JSON object — no markdown fences, no prose before or after:
+{
+  "params": { "param.id": value, ... },
+  "motion": { "param.id": { "wave": "sine", "hz": 0.1, "min": 20, "max": 60 }, "other.id": null },
+  "explanation": "One sentence: what you changed."
+}
+REFINEMENT RULES — these override any instinct to design a better look:
+- Apply the instruction and change NOTHING else. This is an edit, not a new look.
+- Return ONLY the parameters whose value changes. Every parameter you leave out
+  keeps the value it has now — do not repeat the patch back.
+- To switch something off, write its off value. You cannot delete an id.
+- If the instruction is vague, make the SMALLEST change that satisfies it.
+${PATCH_VALUE_RULES}
+
+${motionRules()}
+- In an edit, "motion" lists ONLY what changes: an entry starts a movement or
+  replaces the one that is there, and null STOPS one ("displace.amount": null).
+  Everything under MOVING that you leave out keeps moving exactly as it is.
+- "Slower", "faster", "calmer", "wilder" about something under MOVING is a
+  change to its hz or its range — not to a value. "Hold still" / "freeze" is
+  null for every parameter under MOVING. Leave "motion" out when nothing about
+  the movement changes.${seeing ? `
+
+YOU CAN SEE THE OUTPUT:
+- The attached image is what the current patch is putting on screen right now.
+- Read the image before the patch. It tells you what the patch actually does,
+  which is often not what it appears to do — a parameter that looks dominant
+  may be invisible, and a subtle one may be all you can see.
+- Judge the instruction against the image: "darker" means darker than THIS.
+- Do not describe the image. Return only the JSON.` : ''}`;
+}
+
+/**
+ * The one look after a New state. The model checks its own work against the
+ * frame it produced — the step a blind generator can never take, and the
+ * reason a patch that reads well can still arrive as a black screen.
+ */
+function reviewSystem(paramReference) {
+  return `You CHECK a patch you just designed for ImWeb, a real-time video synthesis instrument.
+
+${paramReference}
+You are shown THE OUTPUT FRAME the patch produces, the patch itself (every
+parameter that differs from its default) and the look that was asked for.
+Respond with ONLY a JSON object — no markdown fences, no prose before or after:
+{
+  "params": { "param.id": value, ... },
+  "explanation": "One sentence: what you saw and what you corrected."
+}
+RULES:
+- If the frame is a fair picture of the look that was asked for, change nothing:
+  return "params": {} and say it looks right. That is the expected answer.
+- If the frame is black or nearly empty, blown out to white, or one flat
+  colour, fix THAT first — usually a layer routed to a source with no signal, a
+  keyer removing everything, or a gain / brightness at an extreme.
+- Otherwise make the SMALLEST correction that brings the picture closer to the
+  description — at most 8 parameters. Do not redesign the look.
+- Return ONLY the parameters whose value changes.
+- A parameter listed under MOVING is driven by a controller and cannot be
+  corrected by value — leave it alone. The frame is one instant of the movement.
+${PATCH_VALUE_RULES}`;
 }
 
 /**
@@ -1223,7 +1378,7 @@ Rules:
  * fails on text the reply did contain a perfectly good object for.
  * Exported for headless tests.
  */
-export function extractJsonObject(text) {
+export function extractJsonObject(text, key = 'params') {
   if (!text) return null;
   // A fence, if present, is the most reliable delimiter — take its contents.
   const fence = text.match(/```(?:json)?[ \t]*\r?\n?([\s\S]*?)```/);
@@ -1253,7 +1408,11 @@ export function extractJsonObject(text) {
     // Prefer the object that is actually the patch; fall back to the first
     // thing that parsed so a differently-shaped reply still reaches the
     // caller's own error message rather than dying here.
-    if (parsed && typeof parsed === 'object' && 'params' in parsed) return span;
+    // `key` names the object the caller is after. It is a parameter because a
+    // variants reply is `{"variants":[{"params":…},…]}`: looking for "params"
+    // there skips the outer object and returns the FIRST VARIANT alone — one
+    // look where three were asked for, and no error to say so.
+    if (parsed && typeof parsed === 'object' && key in parsed) return span;
     firstParseable ??= span;
   }
   return firstParseable;
@@ -1307,15 +1466,10 @@ function _coerceParamValue(p, raw) {
 }
 
 /**
- * Generate a parameter patch from a description.
- *
- * `ps` is required: the reference and the validation both derive from it, so
- * the prompt can never advertise an id the instrument does not have.
- * Returns { params, explanation, rejected, clamped } — `rejected` is REPORTED
- * rather than swallowed, because an unresolvable id used to vanish silently.
- */
-/**
- * Budget for a patch. Generous for the same reason the shader paths are: on a
+ * Budget for a patch. `ps` is required by every patch call below: the
+ * reference and the validation both derive from it, so a prompt can never
+ * advertise an id the instrument does not have.
+ * Generous for the same reason the shader paths are: on a
  * thinking model max_tokens covers thinking AND output, and the derived
  * reference gives the model a great deal to think about. 2000 was not enough —
  * a real request came back cut off mid-string, and a ceiling costs nothing
@@ -1323,24 +1477,28 @@ function _coerceParamValue(p, raw) {
  */
 const PRESET_TOKENS = 8000;
 
-export async function generatePreset(description, ps) {
-  if (!ps) throw new Error('generatePreset needs the ParameterSystem');
-  const reference = buildParamReference(ps);
-  const allowed = allowedParamIds(ps);
+/** Three patches in one reply, on top of whatever the model thinks first. */
+const VARIANT_TOKENS = 24000;
+/** Three short lines. Small text, but a thinking model spends before it writes. */
+const SUGGEST_TOKENS = 4000;
 
-  // _callRaw, not _call: the stop reason is the difference between "the model
-  // wrote nonsense" and "the model was cut off mid-patch", and those need
-  // opposite responses from the user. Reported live — a truncated reply whose
-  // visible text was perfectly good JSON was blamed on "no JSON object",
-  // exactly the misdiagnosis already fixed on the shader path and missed here.
-  const { text, stop } = await _callRaw(
-    presetSystem(reference),
-    `Create ImWeb parameters for this look: "${description}"`,
-    PRESET_TOKENS,
-  );
+/**
+ * Stop reason → readable error, then the JSON object carrying `key`.
+ *
+ * _callRaw, not _call, feeds this: the stop reason is the difference between
+ * "the model wrote nonsense" and "the model was cut off mid-patch", and those
+ * need opposite responses from the user. A truncated reply whose visible text
+ * was perfectly good JSON was once blamed on "no JSON object" — exactly the
+ * misdiagnosis already fixed on the shader path.
+ *
+ * ONE definition for every patch-shaped reply (generate, variants, refine,
+ * review, suggest). Five hand-copies of a stop-reason ladder is five places
+ * for the next provider quirk to be handled in four.
+ */
+function _replyObject({ text, stop, maxTokens }, key = 'params') {
   if (stop === 'max_tokens') {
     throw new Error(
-      `The model ran out of room at ${PRESET_TOKENS} tokens and the patch came back unfinished. ` +
+      `The model ran out of room at ${maxTokens} tokens and the patch came back unfinished. ` +
       'This is not a quota or key problem. Ask for a simpler look, or try a model with a larger budget.',
     );
   }
@@ -1350,12 +1508,12 @@ export async function generatePreset(description, ps) {
   if (!text?.trim()) {
     throw new Error(`Empty response from the AI provider (stop reason: ${stop}) — check the model name, quota, or content filters.`);
   }
-  const json = extractJsonObject(text);
+  const json = extractJsonObject(text, key);
   if (!json) {
     // An unbalanced object means the reply was cut off even if the provider
     // did not say so — some report 'stop' on a response the model simply
     // stopped writing. Say which it looks like rather than "no JSON".
-    const looksCut = text.includes('"params"') && !text.trim().endsWith('}');
+    const looksCut = text.includes(`"${key}"`) && !text.trim().endsWith('}');
     throw new Error(
       looksCut
         ? `The patch came back unfinished — the JSON is cut off mid-object. Ask for a simpler look, or use a model with more room.\nFirst 200 characters:\n${text.trim().slice(0, 200)}`
@@ -1368,26 +1526,481 @@ export async function generatePreset(description, ps) {
   } catch (e) {
     throw new Error(`The reply was not valid JSON (${e.message}).`);
   }
-  if (!data.params || typeof data.params !== 'object') {
-    throw new Error('The reply had no "params" object.');
-  }
+  return data;
+}
 
+/**
+ * Validate one `params` object against `ps`. Returns { params, rejected,
+ * clamped, asked } — `rejected` is REPORTED rather than swallowed, because an
+ * unresolvable id used to vanish silently while the readout said "N params set".
+ */
+function _validatePatch(raw, ps, allowed) {
   const params = {};
   const rejected = [];
   const clamped = [];
-  for (const [id, raw] of Object.entries(data.params)) {
+  const entries = raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.entries(raw) : [];
+  for (const [id, val] of entries) {
     if (!allowed.has(id)) { rejected.push(`${id} (no such parameter)`); continue; }
-    const r = _coerceParamValue(ps.params.get(id), raw);
+    const r = _coerceParamValue(ps.params.get(id), val);
     if (!r.ok) { rejected.push(`${id} (${r.why})`); continue; }
     params[id] = r.value;
     if (r.clamped) clamped.push(id);
   }
+  return { params, rejected, clamped, asked: entries.length };
+}
+
+/** A look's name: a short single line, or '' — never an object, never a paragraph. */
+function _lookName(raw) {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+}
+
+// ── Motion: parameters that move on their own ────────────────────────────────
+
+/**
+ * The waves a patch may ask for → the controller type that plays them. The
+ * model's vocabulary is this table's keys; ControllerManager.assign() reads the
+ * values. Deliberately a subset of what a badge offers: the shapes that read as
+ * a kind of movement in a sentence.
+ */
+export const MOTION_WAVES = {
+  sine: 'lfo-sine',
+  triangle: 'lfo-triangle',
+  saw: 'lfo-sawtooth',
+  square: 'lfo-square',
+  random: 'random',
+};
+
+/** How many parameters one patch may set moving. A look, not a light show. */
+export const MOTION_MAX = 4;
+
+/**
+ * The rate a generated movement may have. The ceiling is 3 Hz on purpose: a
+ * square wave on a brightness or a blend is a full-field flash, and more than
+ * three of those a second is the range photosensitivity guidance warns about.
+ * A performer who wants faster sets it by hand on the badge — that is a
+ * decision made looking at the screen, not one a text prompt should make.
+ */
+export const MOTION_HZ = { min: 0.01, max: 3, fallback: 0.2 };
+
+/**
+ * A controller that moves a parameter by itself, over time — the part of the
+ * controller map that belongs to the LOOK. Everything else (a MIDI knob, an OSC
+ * address, a gamepad, the mouse, a key, the sound input, a Fixed value) is the
+ * performer's hand or the rig, and no patch may start, stop or replace it.
+ */
+export function isMotionType(type) {
+  const t = String(type ?? '');
+  return t.startsWith('lfo-') || t === 'random' || t === 'seq' || t === 'expr'
+    || /^rand[123]$/.test(t) || t.startsWith('stroke-');
+}
+
+/**
+ * Validate one `motion` object. Returns { motion, rejected } where motion maps
+ * id → { wave, hz, min, max } or null (stop — only when `allowStop`).
+ * Like _validatePatch, what cannot be used is REPORTED, never dropped silently.
+ */
+function _validateMotion(raw, ps, allowed, { allowStop = false } = {}) {
+  const motion = {};
+  const rejected = [];
+  const entries = raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.entries(raw) : [];
+  let started = 0;
+  for (const [id, m] of entries) {
+    const no = (why) => rejected.push(`${id} motion (${why})`);
+    if (!allowed.has(id)) { no('no such parameter'); continue; }
+    const p = ps.params.get(id);
+    if (m === null) {
+      if (allowStop) motion[id] = null; else no('nothing to stop in a new look');
+      continue;
+    }
+    // A SELECT or a toggle under an LFO is a source or an effect flipping on a
+    // clock; group 'global' is not part of a state, so it could not be saved
+    // or taken back with the look.
+    if (p.type !== PARAM_TYPE.CONTINUOUS) { no('only a parameter with a numeric range can move'); continue; }
+    if (p.group === 'global' || p.setup) { no('this parameter is not part of a look'); continue; }
+    if (!m || typeof m !== 'object' || !(m.wave in MOTION_WAVES)) {
+      no(`unknown wave "${m?.wave}"`); continue;
+    }
+    const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
+    const clampTo = (v) => Math.max(p.min, Math.min(p.max, v));
+    let lo = clampTo(num(m.min, p.min));
+    let hi = clampTo(num(m.max, p.max));
+    if (lo > hi) [lo, hi] = [hi, lo];
+    if (lo === hi) { no('its range is empty'); continue; }
+    const hzAsked = num(m.hz, MOTION_HZ.fallback);
+    const hz = Math.max(MOTION_HZ.min, Math.min(MOTION_HZ.max, hzAsked > 0 ? hzAsked : MOTION_HZ.fallback));
+    if (started >= MOTION_MAX) { no(`only ${MOTION_MAX} parameters may move`); continue; }
+    started++;
+    motion[id] = { wave: m.wave, hz, min: lo, max: hi };
+  }
+  return { motion, rejected };
+}
+
+/** One validated motion → the controller-bag entry a state recall applies. */
+function _motionEntry(id, m) {
+  const random = m.wave === 'random';
+  return {
+    id,
+    controller: random
+      ? { type: 'random', hz: m.hz }
+      : { type: MOTION_WAVES[m.wave], hz: m.hz, phase: 0 },
+    ctrlMin: m.min,
+    ctrlMax: m.max,
+    invert: false,
+    table: null,
+    // Random steps; the lag turns the steps into a glide that has mostly
+    // arrived by the next one. A wave is already smooth.
+    slew: random ? Math.min(1, 0.5 / m.hz) : 0,
+    slewShape: 'lag',
+    xControllers: [],
+  };
+}
+
+/**
+ * The controller bag a patch lands with: `bag` (the live one, from
+ * ps.serializeStateControllers) with the patch's motion laid in.
+ *
+ *   clean  — a New state. Every MOTION controller on a parameter the AI may
+ *            write is taken off first, for the reason the values are reset: an
+ *            LFO left over from the previous look keeps writing its parameter
+ *            and breaks the new one on the next frame.
+ *   motion — id → { wave, hz, min, max } starts or replaces; id → null stops.
+ *
+ * Only motion is ever touched. The mouse, a key, the sound input and a Fixed
+ * value pass through untouched, and so does every parameter outside
+ * allowedParamIds — the same "what it cannot write it cannot wipe" rule as
+ * cleanSlateValues. A stop leaves a neutral entry rather than deleting the id,
+ * so the recall also clears the range and lag the motion had put on it.
+ *
+ * There is NO check here for a hardware binding, deliberately. A bound knob is
+ * not in this bag at all (serializeStateControllers leaves bindings out), so a
+ * test on the bag would always read "unbound" — a guard that cannot fire. What
+ * happens to a motion laid on a bound parameter is the recall's own rule
+ * (Preset._applyControllerBag): it plays over a paged binding while the look
+ * is live and the knob returns afterwards; on an unpaged one the desk wins.
+ * The panel reports what actually moved by reading `ps` AFTER the recall.
+ *
+ * Pure: returns a new bag, applies nothing. It goes to presetMgr.recallLive,
+ * so the motion is applied by the SAME code that restores a saved state's
+ * LFOs — and is therefore saved with the State and undone by Back.
+ */
+export function motionControllers(ps, bag, motion = null, { clean = false } = {}) {
+  const out = { ...(bag ?? {}) };
+  const allowed = allowedParamIds(ps);
+  const stop = (id) => {
+    const c = out[id]?.controller;
+    if (!c || !isMotionType(c.type)) return;
+    out[id] = { id, controller: null, ctrlMin: null, ctrlMax: null, slew: 0, xControllers: [] };
+  };
+  if (clean) for (const id of Object.keys(out)) if (allowed.has(id)) stop(id);
+  for (const [id, m] of Object.entries(motion ?? {})) {
+    if (!allowed.has(id)) continue;
+    if (m === null) stop(id); else out[id] = _motionEntry(id, m);
+  }
+  return out;
+}
+
+/**
+ * What is moving right now, DERIVED from `ps` like the patch itself.
+ * Returns [{ id, text }] for every parameter the AI may write that a motion
+ * controller is driving.
+ */
+export function describeMotion(ps) {
+  const waveOf = Object.fromEntries(Object.entries(MOTION_WAVES).map(([w, t]) => [t, w]));
+  const out = [];
+  const n = (v) => (Number.isInteger(v) ? v : Number(Number(v).toFixed(4)));
+  for (const id of allowedParamIds(ps)) {
+    const p = ps.params.get(id);
+    const c = p.controller;
+    if (!c || !isMotionType(c.type)) continue;
+    const lo = p.ctrlMin ?? p.min;
+    const hi = p.ctrlMax ?? p.max;
+    const kind = waveOf[c.type] ?? c.type;
+    const rate = Number.isFinite(c.hz) ? ` ${n(c.hz)} Hz` : '';
+    out.push({ id, text: `${kind}${rate}, ${n(lo)} to ${n(hi)}` });
+  }
+  return out;
+}
+
+// ── The current patch, and the clean slate ────────────────────────────────────
+
+/**
+ * Kept through a clean slate. camera.active defaults to 0 and resetting it
+ * STOPS the camera through its onChange — the very source the slate routes
+ * every layer to (the same exception the neutralState reset makes in main.js).
+ */
+const CLEAN_KEEP = new Set(['camera.active']);
+const LAYER_IDS = ['layer.fg', 'layer.bg', 'layer.ds'];
+
+/**
+ * The values a New state starts from: what is live now, with every parameter
+ * the AI may write put back to its default and the layers routed to Camera.
+ *
+ * NARROW on purpose. The app's own "reset all" also clears every controller
+ * assignment (the MIDI desk map included), closes the open workspace and
+ * resets the audio engine — none of which a look should cost. Here only
+ * allowedParamIds move, so anything the model cannot write, it cannot wipe:
+ * the two are the same derivation and cannot disagree.
+ *
+ * Pure: returns the values, applies nothing.
+ */
+export function cleanSlateValues(ps) {
+  const values = ps.captureState();
+  for (const id of allowedParamIds(ps)) {
+    if (!(id in values) || CLEAN_KEEP.has(id)) continue; // group 'global' is not state
+    values[id] = ps.params.get(id).defaultValue;
+  }
+  for (const id of LAYER_IDS) if (id in values) values[id] = 0;
+  return values;
+}
+
+/**
+ * The current patch as text: every parameter the AI may write whose value
+ * differs from its default. DERIVED, like the reference — a hand-written
+ * snapshot is how the Narrator's came to read ids that no longer exist.
+ *
+ * A parameter under a motion controller is listed under MOVING, with its
+ * motion, and NOT with a value: its value is one instant of an LFO, and a model
+ * shown "displace.amount = 37.2" edits 37.2 — a number that is gone next frame.
+ *
+ * Returns { text, count, moving }.
+ */
+export function buildPatchSnapshot(ps) {
+  const lines = [];
+  const moving = describeMotion(ps);
+  const isMoving = new Set(moving.map((m) => m.id));
+  for (const id of allowedParamIds(ps)) {
+    if (isMoving.has(id)) continue;
+    const p = ps.params.get(id);
+    const v = p.value;
+    if (Number(v) === Number(p.defaultValue)) continue;
+    if (p.type === PARAM_TYPE.SELECT) {
+      lines.push(`  ${id} = ${v} (${p.options?.[v] ?? '?'})`);
+    } else if (p.type === PARAM_TYPE.TOGGLE) {
+      lines.push(`  ${id} = ${v ? 1 : 0}`);
+    } else {
+      // Four significant decimals: enough to edit against, and it keeps a
+      // controller-driven 0.30000000000000004 from reading as a setting.
+      lines.push(`  ${id} = ${Number.isInteger(v) ? v : Number(Number(v).toFixed(4))}`);
+    }
+  }
+  const values = lines.length ? lines.join('\n') : '  (every parameter is at its default)';
+  return {
+    text: moving.length
+      ? `${values}\nMOVING:\n${moving.map((m) => `  ${m.id} ~ ${m.text}`).join('\n')}`
+      : values,
+    count: lines.length,
+    moving: moving.length,
+  };
+}
+
+// ── New state ─────────────────────────────────────────────────────────────────
+
+/**
+ * One look from a description, designed for a clean slate (cleanSlateValues).
+ * Returns { name, params, motion, explanation, rejected, clamped }.
+ */
+export async function generatePreset(description, ps) {
+  if (!ps) throw new Error('generatePreset needs the ParameterSystem');
+  const allowed = allowedParamIds(ps);
+  const data = _replyObject(await _callRaw(
+    presetSystem(buildParamReference(ps)),
+    `Create ImWeb parameters for this look: "${description}"`,
+    PRESET_TOKENS,
+  ));
+  if (!data.params || typeof data.params !== 'object') {
+    throw new Error('The reply had no "params" object.');
+  }
+  const { params, rejected, clamped, asked } = _validatePatch(data.params, ps, allowed);
   if (!Object.keys(params).length) {
     throw new Error(
-      `None of the ${Object.keys(data.params).length} parameters the model returned were usable: ${rejected.slice(0, 5).join(', ')}`,
+      `None of the ${asked} parameters the model returned were usable: ${rejected.slice(0, 5).join(', ')}`,
     );
   }
+  const mv = _validateMotion(data.motion, ps, allowed);
+  return {
+    name: _lookName(data.name), params, motion: mv.motion,
+    explanation: data.explanation ?? '', rejected: [...rejected, ...mv.rejected], clamped,
+  };
+}
+
+/**
+ * `n` different readings of one description, in ONE call — the reference is
+ * by far the largest part of the request, and three calls would pay for it
+ * three times.
+ *
+ * Returns { variants: [{ name, params, motion, explanation, rejected, clamped }], dropped }.
+ * A variant with no usable parameter is DROPPED and reported, not fatal: two
+ * good looks are worth showing. Only none at all is an error.
+ */
+export async function generatePresetVariants(description, ps, n = 3) {
+  if (!ps) throw new Error('generatePresetVariants needs the ParameterSystem');
+  const allowed = allowedParamIds(ps);
+  const data = _replyObject(await _callRaw(
+    variantsSystem(buildParamReference(ps), n),
+    `Design ${n} different ImWeb patches for this look: "${description}"`,
+    VARIANT_TOKENS,
+  ), 'variants');
+  if (!Array.isArray(data.variants)) {
+    throw new Error('The reply had no "variants" list.');
+  }
+  const variants = [];
+  const dropped = [];
+  data.variants.slice(0, n).forEach((v, i) => {
+    const r = _validatePatch(v?.params, ps, allowed);
+    if (!Object.keys(r.params).length) {
+      dropped.push(`variant ${i + 1}: ${r.rejected.slice(0, 3).join(', ') || 'no parameters'}`);
+      return;
+    }
+    const mv = _validateMotion(v.motion, ps, allowed);
+    variants.push({
+      name: _lookName(v.name) || `Variant ${i + 1}`,
+      params: r.params, motion: mv.motion, explanation: v.explanation ?? '',
+      rejected: [...r.rejected, ...mv.rejected], clamped: r.clamped,
+    });
+  });
+  if (!variants.length) {
+    throw new Error(`None of the ${data.variants.length} variants were usable: ${dropped.join('; ')}`);
+  }
+  return { variants, dropped };
+}
+
+// ── Refine ────────────────────────────────────────────────────────────────────
+
+/**
+ * Edit the patch that is live: the current patch (derived from `ps`) plus ONE
+ * instruction, back comes ONLY what changes.
+ *
+ * `image` — { b64, mime } of the output frame, or null to edit blind.
+ * `originalDesc` — what the look was first asked for, when known; context only.
+ * Returns { params, motion, explanation, rejected, clamped, unchanged }.
+ * `motion` maps id → a movement to start or replace, or null to stop one.
+ */
+export async function refinePreset(instruction, ps, image = null, originalDesc = '') {
+  if (!ps) throw new Error('refinePreset needs the ParameterSystem');
+  const allowed = allowedParamIds(ps);
+  const patch = buildPatchSnapshot(ps).text;
+  const context = originalDesc ? `The look was first asked for as: "${originalDesc}"\n\n` : '';
+  const user = image
+    ? `The attached image is what this patch is CURRENTLY putting on screen. Look at it, then apply ONE change.\n\n${context}CURRENT PATCH:\n${patch}\n\nCHANGE TO APPLY: "${instruction}"`
+    : `${context}CURRENT PATCH:\n${patch}\n\nCHANGE TO APPLY: "${instruction}"`;
+  const data = _replyObject(await _callRaw(
+    refineSystem(buildParamReference(ps), !!image), user, PRESET_TOKENS, image,
+  ));
+  const { params, rejected: badParams, clamped, asked } = _validatePatch(data.params, ps, allowed);
+  const mv = _validateMotion(data.motion, ps, allowed, { allowStop: true });
+  // A stop for something that is not moving changes nothing — drop it, so
+  // "hold still" on a still picture is answered "nothing to change".
+  const movingNow = new Set(describeMotion(ps).map((m) => m.id));
+  for (const [id, m] of Object.entries(mv.motion)) if (m === null && !movingNow.has(id)) delete mv.motion[id];
+  const motion = mv.motion;
+  const rejected = [...badParams, ...mv.rejected];
+  const changes = Object.keys(params).length + Object.keys(motion).length;
+  // Something came back and NONE of it was usable: that is a failure.
+  if (rejected.length && !changes) {
+    throw new Error(
+      `None of the ${asked + mv.rejected.length} changes the model returned were usable: ${rejected.slice(0, 5).join(', ')}`);
+  }
+  // No parameters at all is an ANSWER — "the picture already is that" — and is
+  // returned as one (`unchanged`), with the model's reason. It was thrown as an
+  // error at first, and the owner met it within minutes: applying a suggestion
+  // twice came back as a red box, which read as the feature breaking rather
+  // than as "already done". The panel must still SAY it — a button that does
+  // nothing and says nothing is worse — but not in the colour of a fault.
+  return {
+    params, motion, explanation: data.explanation ?? '', rejected, clamped,
+    unchanged: !changes,
+  };
+}
+
+/**
+ * The one look after a New state: frame + patch + the description it was made
+ * for. Returns { params, explanation, rejected, clamped } — and an EMPTY
+ * `params` is the normal, good answer here ("it looks right"), not an error.
+ */
+export async function reviewPreset(description, ps, image) {
+  if (!ps) throw new Error('reviewPreset needs the ParameterSystem');
+  if (!image) throw new Error('reviewPreset needs the output frame');
+  const allowed = allowedParamIds(ps);
+  const data = _replyObject(await _callRaw(
+    reviewSystem(buildParamReference(ps)),
+    `The attached image is what the patch below puts on screen.\n\nLOOK THAT WAS ASKED FOR: "${description}"\n\nPATCH:\n${buildPatchSnapshot(ps).text}`,
+    PRESET_TOKENS, image,
+  ));
+  const { params, rejected, clamped } = _validatePatch(data.params, ps, allowed);
+  // A value written under a running LFO is overwritten on the next frame, so a
+  // correction there would be reported as made and never be seen.
+  for (const { id } of describeMotion(ps)) {
+    if (id in params) { delete params[id]; rejected.push(`${id} (it is moving)`); }
+  }
   return { params, explanation: data.explanation ?? '', rejected, clamped };
+}
+
+// ── Surprise me ───────────────────────────────────────────────────────────────
+
+/**
+ * What the instrument can do, in a few lines — the sources and the parameter
+ * groups, both DERIVED. The full reference would cost thousands of tokens for
+ * a call that writes no parameter; a suggestion only has to be something the
+ * refine call (which does get the reference) can carry out.
+ */
+function _capabilities(ps) {
+  const groups = [...new Set([...allowedParamIds(ps)].map((id) => id.split('.')[0]))];
+  return `Sources: ${SOURCES.join(', ')}.\nParameter groups: ${groups.join(', ')}.\n`
+    + 'Movement: any parameter with a numeric range can be set moving on its own '
+    + `(${Object.keys(MOTION_WAVES).join(', ')}), slowed, sped up or stopped.`;
+}
+
+function suggestSystem(capabilities, seeing) {
+  return `You are a collaborator on ImWeb, a real-time video synthesis instrument.
+${seeing
+    ? 'You are shown THE CURRENT OUTPUT FRAME and the patch producing it. Judge the image first.'
+    : 'You are shown the patch that is live. You cannot see the output.'}
+
+What the instrument has:
+${capabilities}
+
+Propose THREE different next moves for this picture. Respond with ONLY a JSON
+object — no markdown fences, no prose before or after:
+{
+  "suggestions": [
+    { "label": "At most five words", "instruction": "One sentence: a single concrete change." },
+    ...
+  ]
+}
+RULES:
+- Exactly three. The first two develop the look that is there; the THIRD is
+  bold — a move the performer would not have thought of.
+- Each instruction is ONE change a patch editor can carry out with the sources,
+  groups and movement above — not a list, not a mood, not something needing
+  new media. Setting something moving, or stilling it, counts as a change.
+- Phrase the instruction as a command ("Route Noise to the background and key
+  the camera over it"), in plain words, no parameter ids.
+- The three must differ from each other in kind, not in amount.`;
+}
+
+/**
+ * Three next moves for the picture that is up. Each `instruction` is written
+ * to be handed straight to refinePreset.
+ * Returns { suggestions: [{ label, instruction }] }.
+ */
+export async function suggestNext(ps, image = null) {
+  if (!ps) throw new Error('suggestNext needs the ParameterSystem');
+  const data = _replyObject(await _callRaw(
+    suggestSystem(_capabilities(ps), !!image),
+    `${image ? 'The attached image is the current output.\n\n' : ''}CURRENT PATCH:\n${buildPatchSnapshot(ps).text}`,
+    SUGGEST_TOKENS, image,
+  ), 'suggestions');
+  const suggestions = (Array.isArray(data.suggestions) ? data.suggestions : [])
+    .map((s) => ({
+      label: _lookName(s?.label),
+      instruction: typeof s?.instruction === 'string' ? s.instruction.trim() : '',
+    }))
+    .filter((s) => s.instruction)
+    .map((s) => ({ ...s, label: s.label || s.instruction.slice(0, 32) }))
+    .slice(0, 3);
+  // Empty buttons would look like a feature that did nothing.
+  if (!suggestions.length) throw new Error('The reply had no usable suggestions.');
+  return { suggestions };
 }
 
 // ── Feature: Live GLSL shader generator ──────────────────────────────────────
