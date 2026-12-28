@@ -58,11 +58,16 @@ const B64 = 'SUdOSVRFRF9GUkFNRV9NQVJLRVI=';
 const IMAGE = { b64: B64, mime: 'image/jpeg' };
 
 let sent = null;
+let replyUsage = undefined;
 const reply = (obj, stop = 'end_turn') => {
   globalThis.fetch = async (_url, opts) => {
     sent = JSON.parse(opts.body);
+    // The system prompt may be sent as blocks (a cacheable part first). The
+    // checks below read it as one text; the blocks are kept for section 16.
+    sent.systemBlocks = Array.isArray(sent.system) ? sent.system : null;
+    if (sent.systemBlocks) sent.system = sent.systemBlocks.map((b) => b.text).join('');
     const text = typeof obj === 'string' ? obj : JSON.stringify(obj);
-    return { ok: true, json: async () => ({ content: [{ type: 'text', text }], stop_reason: stop }) };
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text }], stop_reason: stop, usage: replyUsage }) };
   };
 };
 const userText = () => {
@@ -562,7 +567,54 @@ check('…while the timer-driven ones stay off', ai.getVisionConfig().narrator =
   check('panel: it says so when the screen is still black', /the picture is still black/.test(main));
 }
 
-const EXPECTED_CHECKS = 172;
+// ── 16. The parameter reference is cacheable, and a cached call is priced as one ──
+// Anthropic caches a PREFIX. The reference is most of what a call costs, so it
+// is sent first, as a block of its own — and it is only ever read back if it is
+// the same bytes in all four prompts and from one call to the next.
+{
+  const heads = {};
+  const grab = async (name, fn) => { reply({ params: {}, explanation: 'x', variants: [] }); await attempt(fn); heads[name] = sent.systemBlocks; };
+  await grab('preset',   () => ai.generatePreset('x', ps));
+  await grab('variants', () => ai.generatePresetVariants('x', ps));
+  await grab('refine',   () => ai.refinePreset('x', ps, null));
+  await grab('review',   () => ai.reviewPreset('x', ps, IMAGE));
+  const names = Object.keys(heads);
+  check('all four prompts are sent as blocks', names.length === 4 && names.every((n) => Array.isArray(heads[n]) && heads[n].length === 2));
+  check('the first block is marked cacheable, the second is not',
+    names.every((n) => heads[n]?.[0]?.cache_control?.type === 'ephemeral' && !heads[n]?.[1]?.cache_control));
+  check('the first block is the SAME bytes in all four prompts',
+    names.every((n) => heads[n]?.[0]?.text === heads.preset?.[0]?.text));
+  check('the first block carries the parameter reference', heads.preset?.[0]?.text.includes(ai.buildParamReference(ps)));
+  check('the task-specific text differs between prompts', heads.preset?.[1]?.text !== heads.review?.[1]?.text);
+  // A live value must not reach the cached part: it would rewrite the cache on
+  // every call, and nothing would say so.
+  const before = cont.value; ps.set(cont.id, offDefault(cont));
+  await grab('moved', () => ai.generatePreset('x', ps));
+  ps.set(cont.id, before);
+  check('changing a parameter does not change the cached block', heads.moved?.[0]?.text === heads.preset?.[0]?.text);
+  check('one joined text for the other providers', ai.systemText(ai.splitSystem('A', 'B')) === 'A\n\nB' && ai.systemText('plain') === 'plain');
+
+  // Usage: cached tokens are inside `in`, and priced at their own rate.
+  replyUsage = { input_tokens: 1000, cache_read_input_tokens: 47000, cache_creation_input_tokens: 0, output_tokens: 100 };
+  reply({ params: {}, explanation: 'x' }); await attempt(() => ai.reviewPreset('x', ps, IMAGE));
+  replyUsage = undefined;
+  const last = ai.getUsage().last;
+  check('a cache read is counted inside the input total', last?.in === 48000 && last?.cr === 47000 && last?.cw === 0);
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  check('a cached read is priced at the read rate',
+    near(ai.usageCost('anthropic', 'claude-sonnet-5-6', 48000, 100, 47000, 0), (1000 * 2 + 47000 * 0.10 + 100 * 10) / 1e6));
+  check('a cache write carries the 1.25x premium',
+    near(ai.usageCost('anthropic', 'claude-sonnet-5-6', 48000, 100, 0, 47000), (1000 * 2 + 47000 * 2 * 1.25 + 100 * 10) / 1e6));
+  check('a model with no read rate on file falls back to a tenth of input',
+    near(ai.usageCost('anthropic', 'claude-sonnet-5', 1000, 0, 1000, 0), 1000 * 2 * 0.1 / 1e6));
+  check('without cache figures the price is unchanged',
+    near(ai.usageCost('anthropic', 'claude-sonnet-5-6', 48000, 100), (48000 * 2 + 100 * 10) / 1e6));
+  const anth = ai.PROVIDERS.anthropic;
+  check('every Anthropic model on offer has a price', anth.models.length >= 3 && anth.models.every((m) => ai.usageCost('anthropic', m, 1, 1) !== null));
+  check('the default model is one on offer', anth.models.includes(anth.defaultModel));
+}
+
+const EXPECTED_CHECKS = 186;
 if (ran !== EXPECTED_CHECKS) {
   console.error(`FAIL audit-ai-state: ran ${ran} checks, expected ${EXPECTED_CHECKS} — a section was skipped or added without updating the count.`);
   process.exit(1);

@@ -72,6 +72,14 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   model instead of telling you to type.
 
 ### Changed
+- **AI State Generator calls cost far less on Anthropic.** The parameter
+  reference is most of every call (about 48k tokens) and is now sent first, as
+  a block Anthropic keeps for five minutes: New state's picture check, and any
+  call within five minutes of the last, reads it back at the cache rate rather
+  than paying for it again. The token panel shows how much of the last call
+  was cached and prices cached tokens at their own rate. Claude Sonnet 5.6 and
+  Opus 5.6 are in the model list with their prices; a new key starts on
+  Sonnet 5.6.
 - **Manta ray: the head fins grow out of the head.** The cephalic fins were
   flat sheets of one width hanging in front of the head, with a gap at the
   base. They are now flesh: thick where they leave the head beside the eyes,
