@@ -2570,6 +2570,22 @@ export const MUTATIONS = [
     replace: "      await presetMgr.recallLive(values, opts);",
   },
   {
+    name: 'ai narrator: it reads a parameter id that is not registered',
+    audit: 'audit-ai-state.mjs',
+    file: 'src/ai/AIFeatures.js',
+    why: 'ps.get on a missing id is undefined, not an error — the Narrator went on describing patches without ever mentioning a kaleidoscope, and nothing failed',
+    find: "  if (ps.get('effect.kaleidoscope')?.value) parts.push('kaleidoscope');",
+    replace: "  if (ps.get('effect.kaleid')?.value) parts.push('kaleidoscope');",
+  },
+  {
+    name: 'ai coach: its prompt example names a parameter that is not registered',
+    audit: 'audit-ai-state.mjs',
+    file: 'src/ai/AIFeatures.js',
+    why: 'the model is told to name a real ImWeb parameter and shown one that does not exist — it repeats it to the performer',
+    find: '"Increase feedback.hor to drift the frame"',
+    replace: '"Increase feedback.x to drift the frame"',
+  },
+  {
     name: 'dictation: the speech model runs on the GPU',
     audit: 'audit-dictation.mjs',
     file: 'src/ai/WhisperWorker.js',

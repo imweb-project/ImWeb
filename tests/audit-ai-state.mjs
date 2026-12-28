@@ -455,7 +455,40 @@ check('…while the timer-driven ones stay off', ai.getVisionConfig().narrator =
   check('the panel assigns no controller itself', !/(?<!Object)\.assign\(/.test(code));
 }
 
-const EXPECTED_CHECKS = 134;
+// ── 14. The Narrator and the Coach read parameters that exist ───────────────
+// `ps.get('gone.id')?.value` is undefined, not an error, so a renamed parameter
+// drops out of the description in silence. Eight had.
+{
+  const full = new psm.ParameterSystem();
+  psm.registerCoreParameters(full);
+  (await import('../src/inputs/AnalogParams.js')).registerAnalogParams(full);
+  const src = readFileSync(resolve(root, 'src/ai/AIFeatures.js'), 'utf8');
+  const a = src.indexOf('function describeSourceDetail');
+  const b = src.indexOf('// ── AIFeatures class');
+  check('the Narrator/Coach region is found', a !== -1 && b > a);
+  const region = src.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  const prefixes = new Set([...full.params.keys()].map((id) => id.split('.')[0]));
+  // Quoted ids, and ids written into a prompt's example text.
+  // One letter after the dot counts ("feedback.x" was one of the dead ones); a
+  // sentence's full stop is trimmed off the end.
+  const named = new Set([...region.matchAll(/\b([a-z][a-z0-9]*)\.[A-Za-z][A-Za-z0-9.]*/g)]
+    .filter((m) => prefixes.has(m[1])).map((m) => m[0].replace(/\.+$/, '')));
+  const dead = [...named].filter((id) => !full.get(id) && !id.endsWith('.source'));
+  check(`it names parameters (${named.size})`, named.size >= 15);
+  check(`every parameter it names is registered (${dead.join(', ') || 'none dead'})`, dead.length === 0);
+
+  const say = (set) => { const p = new psm.ParameterSystem(); psm.registerCoreParameters(p); for (const [id, v] of Object.entries(set)) p.get(id).value = v; return ai.buildStateSnapshot(p); };
+  check('a kaleidoscope is narrated', /kaleidoscope/.test(say({ 'effect.kaleidoscope': 6 })));
+  check('a quad mirror is narrated', /quad-mirror/.test(say({ 'effect.quadmirror': 1 })));
+  check('pixel sort is narrated', /pixel-sort/.test(say({ 'effect.pixelsort': full.get('effect.pixelsort').max })));
+  check('a colour shift is narrated', /colorshift/.test(say({ 'output.colorshift': 30 })));
+  check('a blend mode is narrated by its own label', /FG mode=Difference/.test(say({ 'layer.fg.blend': full.get('layer.fg.blend').options.indexOf('Difference') })));
+  check('feedback drift is narrated', /feedback-drift/.test(say({ 'feedback.hor': 12 })));
+  check('…but not with feedback switched off', !/feedback-drift/.test(say({ 'feedback.hor': 12, 'feedback.active': 0 })));
+  check('a plain patch names none of them', !/kaleidoscope|quad-mirror|pixel-sort|colorshift|mode=|feedback-drift/.test(say({})));
+}
+
+const EXPECTED_CHECKS = 145;
 if (ran !== EXPECTED_CHECKS) {
   console.error(`FAIL audit-ai-state: ran ${ran} checks, expected ${EXPECTED_CHECKS} — a section was skipped or added without updating the count.`);
   process.exit(1);

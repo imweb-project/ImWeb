@@ -51,6 +51,11 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   (30 s at most). English. Dictation only fills the box; it never runs anything.
 
 ### Fixed
+- **The AI Narrator never mentioned a kaleidoscope, a quad mirror, pixel sort,
+  a colour shift, a layer blend mode or feedback drift.** It was reading eight
+  parameter names that had since been renamed, which fails silently. It now
+  reads the real ones, takes the blend-mode name from the parameter itself,
+  and the Coach's own example no longer names a parameter that does not exist.
 - **The Live GLSL mic did nothing in Brave.** It now falls back to the local
   model instead of telling you to type.
 
