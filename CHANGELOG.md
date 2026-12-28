@@ -63,6 +63,10 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   name the tool that makes them — an inverted edge drawing, which stays white
   paper in a dim room where a levels threshold measured pure black, and a
   duotone lifted to pale — and the model is told both recipes.
+- **Surprise me threw the three ×3 thumbnails away.** Its three moves used the
+  same row. They now have a row of their own under the thumbnails, and are
+  cleared when you pick another thumbnail, since they were proposed for the
+  picture that was up.
 - **The AI Narrator never mentioned a kaleidoscope, a quad mirror, pixel sort,
   a colour shift, a layer blend mode or feedback drift.** It was reading eight
   parameter names that had since been renamed, which fails silently. It now
@@ -72,6 +76,14 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   model instead of telling you to type.
 
 ### Changed
+- **AI State Generator calls cost far less on Anthropic.** The parameter
+  reference is most of every call (about 48k tokens) and is now sent first, as
+  a block Anthropic keeps for five minutes: New state's picture check, and any
+  call within five minutes of the last, reads it back at the cache rate rather
+  than paying for it again. The token panel shows how much of the last call
+  was cached and prices cached tokens at their own rate. Claude Sonnet 5.6 and
+  Opus 5.6 are in the model list with their prices; a new key starts on
+  Sonnet 5.6.
 - **Manta ray: the head fins grow out of the head.** The cephalic fins were
   flat sheets of one width hanging in front of the head, with a gap at the
   base. They are now flesh: thick where they leave the head beside the eyes,

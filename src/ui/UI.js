@@ -5267,19 +5267,19 @@ export function buildAISettingsPanel(ai, panelEl) {
     rows.push(
       `<div class="ai-usage-row"><span>This session</span>` +
       `<span>${fmt(session.in)} in · ${fmt(session.out)} out · ${session.calls} call${session.calls === 1 ? '' : 's'}` +
-      ` · ${money(ai.usageCost(active, activeModel, session.in, session.out))}</span></div>`,
+      ` · ${money(ai.usageCost(active, activeModel, session.in, session.out, session.cr, session.cw))}</span></div>`,
     );
     if (last) {
       rows.push(
         `<div class="ai-usage-row dim"><span>Last call</span>` +
-        `<span>${fmt(last.in)} in · ${fmt(last.out)} out · ${relTime(last.ts)}</span></div>`,
+        `<span>${fmt(last.in)} in${last.cr ? ` (${fmt(last.cr)} cached)` : ''} · ${fmt(last.out)} out · ${relTime(last.ts)}</span></div>`,
       );
     }
     let allIn = 0, allOut = 0, allCost = 0, anyUnpriced = false;
     for (const [key, v] of Object.entries(totals)) {
       const [prov, ...rest] = key.split(':');
       const model = rest.join(':');
-      const c = ai.usageCost(prov, model, v.in, v.out);
+      const c = ai.usageCost(prov, model, v.in, v.out, v.cr, v.cw);
       if (c === null) anyUnpriced = true; else allCost += c;
       allIn += v.in; allOut += v.out;
       rows.push(

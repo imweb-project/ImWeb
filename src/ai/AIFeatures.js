@@ -29,9 +29,10 @@ export const PROVIDERS = {
     // The 5.5 generation first (2026-10-20). Request shape needs no change for
     // them: no temperature and no `thinking` field is sent, so they run their
     // default adaptive thinking, and thinking-first content is already handled.
-    models:      ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5',
+    models:      ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5',
+                  'claude-sonnet-5-5', 'claude-opus-5-5',
                   'claude-sonnet-5', 'claude-opus-4-8', 'claude-haiku-4-5'],
-    defaultModel:'claude-sonnet-5-5',
+    defaultModel:'claude-sonnet-5-6',
     needsKey:    true,
   },
   gemini: {
@@ -218,6 +219,29 @@ const _stop = (raw) => STOP_MAP[raw] ?? 'unknown';
  * difference that is invisible until a provider silently ignores the image and
  * describes the parameter list instead of the picture.
  */
+/**
+ * A system prompt is a string, or { shared, rest } when its opening part is
+ * the same bytes on every call (the parameter reference: ~48k tokens, most of
+ * what a State Generator call costs). Anthropic caches a PREFIX, so `shared`
+ * must come first and must not vary — no clock, no current values, nothing
+ * per-request. Every other provider gets the two parts joined: one text, one
+ * order, whichever provider answers.
+ */
+export function splitSystem(shared, rest) { return { shared, rest: `\n\n${rest}` }; }
+export const systemText = (s) => (typeof s === 'string' ? s : s.shared + s.rest);
+/** Anthropic's shape: the shared part is a block of its own, marked cacheable. */
+const _anthropicSystem = (s) => (typeof s === 'string' ? s : [
+  { type: 'text', text: s.shared, cache_control: { type: 'ephemeral' } },
+  { type: 'text', text: s.rest },
+]);
+/** Cache reads and writes are billed at their own rates, so they are kept apart. */
+const _anthropicUsage = (u = {}) => ({
+  in:  (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+  out: u.output_tokens ?? 0,
+  cr:  u.cache_read_input_tokens ?? 0,
+  cw:  u.cache_creation_input_tokens ?? 0,
+});
+
 async function callAnthropic(pcfg, system, user, maxTokens, image) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -230,7 +254,7 @@ async function callAnthropic(pcfg, system, user, maxTokens, image) {
     body: JSON.stringify({
       model:      pcfg.model,
       max_tokens: maxTokens,
-      system,
+      system:     _anthropicSystem(system),
       messages: [{
         role: 'user',
         // Image FIRST: Anthropic documents better results with the image ahead
@@ -249,17 +273,13 @@ async function callAnthropic(pcfg, system, user, maxTokens, image) {
   // Models with adaptive thinking (Sonnet 5, Opus 4.7+) return a thinking
   // block FIRST — content[0].text is undefined there. Find the text block.
   const data = await res.json();
+  // Cache reads/writes are billed differently but are still input tokens —
+  // counting them keeps the total honest about what was sent.
+  const usage = _anthropicUsage(data.usage);
   return {
     text: (data.content ?? []).find((b) => b.type === 'text')?.text ?? '',
     stop: _stop(data.stop_reason),
-    // Cache reads/writes are billed differently but are still input tokens —
-    // counting them keeps the total honest about what was sent.
-    usage: {
-      in:  (data.usage?.input_tokens ?? 0)
-         + (data.usage?.cache_read_input_tokens ?? 0)
-         + (data.usage?.cache_creation_input_tokens ?? 0),
-      out: data.usage?.output_tokens ?? 0,
-    },
+    usage,
   };
 }
 
@@ -479,7 +499,7 @@ async function streamAnthropic(pcfg, system, user, maxTokens, image, onDelta) {
       'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify({
-      model: pcfg.model, max_tokens: maxTokens, system, stream: true,
+      model: pcfg.model, max_tokens: maxTokens, system: _anthropicSystem(system), stream: true,
       messages: [{
         role: 'user',
         content: image
@@ -794,8 +814,15 @@ const RATES = {
   // Claude 5.5 VERIFIED 2026-10-20 (Anthropic model reference, 2026-10-06).
   // Haiku 5.5 doubles past 100K-token prompts ($0.50/$2.50); ImWeb's prompts
   // sit far below that, so the base rate is the one that applies.
-  'claude-opus-5-5':    [4.00, 20.00],
-  'claude-sonnet-5-5':  [2.00, 10.00],
+  // 5.6 rows and the third column VERIFIED 2026-12-28 (Anthropic model and
+  // prompt-caching reference, cached 2026-12-10). The third column is the
+  // cache-READ rate; where it is absent the documented ~0.1x of input applies.
+  // A 5-minute cache WRITE is 1.25x input on every model.
+  'claude-opus-5-6':    [4.00, 20.00, 0.20],
+  'claude-sonnet-5-6':  [2.00, 10.00, 0.10],
+  'claude-fable-5-2':   [8.00, 40.00, 0.20],
+  'claude-opus-5-5':    [4.00, 20.00, 0.20],
+  'claude-sonnet-5-5':  [2.00, 10.00, 0.10],
   'claude-haiku-5-5':   [0.10,  0.50],
   'claude-opus-5':      [5.00, 25.00],
   'claude-opus-4-8':    [5.00, 25.00],
@@ -835,19 +862,24 @@ let _usage = null;
 const _usageAll = () => (_usage ??= loadUsage());
 // Session totals live in memory only — "since this page loaded" is a different
 // question from "ever", and both are worth having.
-const _session = { in: 0, out: 0, calls: 0 };
+const _session = { in: 0, out: 0, calls: 0, cr: 0, cw: 0 };
 
 /** Record one call's usage against provider/model, and persist the total. */
 function _recordUsage(providerId, model, usage) {
   if (!usage) return;
   const inTok = usage.in | 0, outTok = usage.out | 0;
   if (!inTok && !outTok) return; // provider reported nothing — record nothing
+  // cr / cw are the part of `in` that was read from, or written to, the
+  // provider's prompt cache. They are INSIDE `in`, never added to it.
+  const cr = usage.cr | 0, cw = usage.cw | 0;
   _session.in += inTok; _session.out += outTok; _session.calls++;
+  _session.cr += cr; _session.cw += cw;
   const all = _usageAll();
   const key = `${providerId}:${model}`;
   const e = (all[key] ??= { in: 0, out: 0, calls: 0 });
   e.in += inTok; e.out += outTok; e.calls++;
-  all.__last = { provider: providerId, model, in: inTok, out: outTok, ts: Date.now() };
+  if (cr || cw) { e.cr = (e.cr | 0) + cr; e.cw = (e.cw | 0) + cw; }
+  all.__last = { provider: providerId, model, in: inTok, out: outTok, cr, cw, ts: Date.now() };
   try { localStorage.setItem(USAGE_KEY, JSON.stringify(all)); }
   catch { /* quota — the in-memory session figures still work */ }
 }
@@ -885,12 +917,22 @@ function _setOpenRouterRates(models) {
 
 export function hasOpenRouterRates() { return Object.keys(_openRouterRates()).length > 0; }
 
-export function usageCost(providerId, model, inTok, outTok) {
+/** Cache write premium (5-minute TTL) and the default read rate, as multiples of input. */
+const CACHE_WRITE_X = 1.25, CACHE_READ_X = 0.1;
+
+/**
+ * `cr` and `cw` are the cached part of `inTok` (read / written). Priced at
+ * the full input rate they overstate a cached call roughly tenfold, which is
+ * the one error that makes caching look like it did nothing.
+ */
+export function usageCost(providerId, model, inTok, outTok, cr = 0, cw = 0) {
   const r = providerId === 'ollama' ? RATES.__ollama
     : providerId === 'openrouter' ? _openRouterRates()[model]
     : RATES[model];
   if (!r) return null;
-  return (inTok / 1e6) * r[0] + (outTok / 1e6) * r[1];
+  const plain = Math.max(0, inTok - cr - cw);
+  const read  = r[2] ?? r[0] * CACHE_READ_X;
+  return (plain * r[0] + cr * read + cw * r[0] * CACHE_WRITE_X + outTok * r[1]) / 1e6;
 }
 
 /**
@@ -987,11 +1029,13 @@ async function _callRaw(system, user, maxTokens = 512, image = null) {
   if (!pcfg) throw new Error('No provider configured');
   if (PROVIDERS[id]?.needsKey && !pcfg.apiKey) throw new Error('no-key');
   const model = pcfg.model ?? PROVIDERS[id]?.defaultModel ?? '?';
+  // Only Anthropic takes the split form; everyone else gets one joined text.
+  const flat = systemText(system);
   const send = (n) => (id in OPENAI_SHAPED)
-    ? callOpenAIShaped(id, pcfg, system, user, n, image)
+    ? callOpenAIShaped(id, pcfg, flat, user, n, image)
     : id === 'anthropic' ? callAnthropic(pcfg, system, user, n, image)
-    : id === 'gemini'    ? callGemini   (pcfg, system, user, n, image)
-    : id === 'ollama'    ? callOllama   (pcfg, system, user, n, image)
+    : id === 'gemini'    ? callGemini   (pcfg, flat, user, n, image)
+    : id === 'ollama'    ? callOllama   (pcfg, flat, user, n, image)
     : null;
   let n = _capFor(pcfg, model, maxTokens);
   let res;
@@ -1320,10 +1364,17 @@ all three layers are routed to Camera (index 0). Nothing is left over from the
 previous look, and nothing is left moving — so write EVERY parameter the look
 depends on, and nothing else.`;
 
-function presetSystem(paramReference) {
-  return `You are an ImWeb parameter designer. ImWeb is a real-time video synthesis instrument.
+/**
+ * The part of every State Generator prompt that is the same bytes on every
+ * call, whichever of the four it is: New state and its picture check are two
+ * calls with two different instructions, and they share a cache only because
+ * THIS comes first in both. Nothing per-request may be added here.
+ */
+const referenceHead = (paramReference) =>
+  `ImWeb is a real-time video synthesis instrument. Its parameter reference follows; your task comes after it.\n\n${paramReference}`;
 
-${paramReference}
+function presetSystem(paramReference) {
+  return splitSystem(referenceHead(paramReference), `You are an ImWeb parameter designer. ImWeb is a real-time video synthesis instrument.
 ${CLEAN_SLATE_NOTE}
 
 The user describes a visual look or mood. Respond with ONLY a JSON object — no
@@ -1343,13 +1394,11 @@ ${INSTRUMENT_NOTES}
 - Prefer sources that need no media loaded (Camera, Noise, 3D, Analog, Growth…)
   unless the description asks for a movie, a still or text.
 
-${motionRules()}`;
+${motionRules()}`);
 }
 
 function variantsSystem(paramReference, n) {
-  return `You are an ImWeb parameter designer. ImWeb is a real-time video synthesis instrument.
-
-${paramReference}
+  return splitSystem(referenceHead(paramReference), `You are an ImWeb parameter designer. ImWeb is a real-time video synthesis instrument.
 ${CLEAN_SLATE_NOTE}
 
 The user describes a visual look or mood. Design ${n} DIFFERENT readings of it —
@@ -1376,7 +1425,7 @@ ${INSTRUMENT_NOTES}
 
 ${motionRules()}
 - "motion" is per variant, and one way the readings can differ: the same
-  picture still, drifting, or pulsing is three different looks.`;
+  picture still, drifting, or pulsing is three different looks.`);
 }
 
 /**
@@ -1385,9 +1434,7 @@ ${motionRules()}
  * instruction to the contrary starts over.
  */
 function refineSystem(paramReference, seeing) {
-  return `You EDIT the patch that is live on ImWeb, a real-time video synthesis instrument.
-
-${paramReference}
+  return splitSystem(referenceHead(paramReference), `You EDIT the patch that is live on ImWeb, a real-time video synthesis instrument.
 You are given the CURRENT PATCH — every parameter that differs from its default;
 anything not listed is at its default — and ONE instruction. Parameters under
 MOVING are being driven by a controller: their value is wherever it happens to
@@ -1422,7 +1469,7 @@ YOU CAN SEE THE OUTPUT:
   which is often not what it appears to do — a parameter that looks dominant
   may be invisible, and a subtle one may be all you can see.
 - Judge the instruction against the image: "darker" means darker than THIS.
-- Do not describe the image. Return only the JSON.` : ''}`;
+- Do not describe the image. Return only the JSON.` : ''}`);
 }
 
 /**
@@ -1431,9 +1478,7 @@ YOU CAN SEE THE OUTPUT:
  * reason a patch that reads well can still arrive as a black screen.
  */
 function reviewSystem(paramReference) {
-  return `You CHECK a patch you just designed for ImWeb, a real-time video synthesis instrument.
-
-${paramReference}
+  return splitSystem(referenceHead(paramReference), `You CHECK a patch you just designed for ImWeb, a real-time video synthesis instrument.
 You are shown THE OUTPUT FRAME the patch produces, the patch itself (every
 parameter that differs from its default) and the look that was asked for.
 Respond with ONLY a JSON object — no markdown fences, no prose before or after:
@@ -1458,7 +1503,7 @@ RULES:
 - A parameter listed under MOVING is driven by a controller and cannot be
   corrected by value — leave it alone. The frame is one instant of the movement.
 ${PATCH_VALUE_RULES}
-${INSTRUMENT_NOTES}`;
+${INSTRUMENT_NOTES}`);
 }
 
 /**

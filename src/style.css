@@ -4799,7 +4799,7 @@ body.fullscreen-output #app {
     color: var(--red, #e05);
     border-color: var(--red, #e05);
 }
-/* Variant thumbnails and Surprise-me suggestions share one strip. */
+/* Variant thumbnails, and Surprise-me's moves in a strip of their own below. */
 .ai-state-choices {
     display: flex;
     gap: 4px;
