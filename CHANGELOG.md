@@ -51,6 +51,18 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   (30 s at most). English. Dictation only fills the box; it never runs anything.
 
 ### Fixed
+- **AI State Generator: looks that came out black, and a feedback vortex that
+  never spiralled.** Found with a real model. The model is now told what the
+  labels do not say — feedback needs *Blend* on and a feedback mode chosen;
+  levels cut a dim camera picture to black; which feedback modes sink to black
+  or burn out (measured) — and it is shown every parameter's factory default.
+  Whether a frame is black is now measured rather than judged: a look that is
+  still black after its check gets one more turn, told to undo instead of tune,
+  and the line says plainly when the screen is still black. A Refine that puts
+  the screen out is checked too. *Ink on paper* and *Pastel dream* now
+  name the tool that makes them — an inverted edge drawing, which stays white
+  paper in a dim room where a levels threshold measured pure black, and a
+  duotone lifted to pale — and the model is told both recipes.
 - **The AI Narrator never mentioned a kaleidoscope, a quad mirror, pixel sort,
   a colour shift, a layer blend mode or feedback drift.** It was reading eight
   parameter names that had since been renamed, which fails silently. It now

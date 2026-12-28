@@ -1128,12 +1128,57 @@ export function buildParamReference(ps) {
     // A TRIGGER fires an event and resets; it is an action, not a look.
     if (p.type === PARAM_TYPE.TRIGGER) continue;
     if (!groups.has(prefix)) groups.set(prefix, []);
-    groups.get(prefix).push(`  ${id} [${_paramRange(p)}]${p.label && p.label !== id ? ` — ${p.label}` : ''}`);
+    // The factory default rides along: a New state is designed ON the defaults,
+    // and the patch the model is shown lists only what differs from them. Without
+    // it a check once "switched Feedback on" — it is on by default — and left
+    // the real cause alone.
+    groups.get(prefix).push(`  ${id} [${_paramRange(p)}] =${p.defaultValue}${p.label && p.label !== id ? ` — ${p.label}` : ''}`);
   }
-  const out = ['ImWeb parameter reference — id [legal values] — label.',
+  const out = ['ImWeb parameter reference — id [legal values] =factory default — label.',
     'These are the ONLY valid ids. Do not invent or abbreviate one.', ''];
   for (const [prefix, lines] of groups) out.push(`${prefix.toUpperCase()}:`, ...lines, '');
   return out.join('\n');
+}
+
+/**
+ * How bright a frame is, from its RGBA pixels: { mean, peak }, both 0–100.
+ * `peak` is the 99.9th percentile of luma, not the maximum — one hot pixel is
+ * not a picture, but a thin bright line on black (a vectorscope) is.
+ *
+ * Why this exists: the model was shown a black frame, "eased the levels" by
+ * guesswork, and the result was reported as checked while the screen stayed
+ * black. Whether a frame is black is arithmetic; it does not need a model, and
+ * a model's word for it was wrong.
+ */
+export function frameBrightness(rgba) {
+  const n = Math.floor((rgba?.length ?? 0) / 4);
+  if (!n) return null;
+  const hist = new Uint32Array(256);
+  let sum = 0;
+  for (let i = 0; i < n * 4; i += 4) {
+    const y = Math.round(0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]);
+    hist[y]++;
+    sum += y;
+  }
+  let over = 0, peak = 0;
+  for (let y = 255; y >= 0; y--) {
+    over += hist[y];
+    if (over >= n * 0.001) { peak = y; break; }
+  }
+  const pct = (v) => Math.round((v / 255) * 1000) / 10;
+  return { mean: pct(sum / n), peak: pct(peak) };
+}
+
+/** Black means: dark on average AND nothing bright anywhere in it. */
+export const BLACK_FRAME = { mean: 2, peak: 10 };
+export function isBlackFrame(b) {
+  return !!b && b.mean < BLACK_FRAME.mean && b.peak < BLACK_FRAME.peak;
+}
+
+/** The sentence the model is given about a measured frame. */
+export function brightnessLine(b) {
+  return `MEASURED on this frame (0 = black, 100 = white): average brightness ${b.mean}, brightest part ${b.peak}.`
+    + (isBlackFrame(b) ? ' THE FRAME IS BLACK.' : '');
 }
 
 /**
@@ -1193,6 +1238,55 @@ const PATCH_VALUE_RULES = `- Use ONLY ids from the reference above, spelled exac
 - Keep every value inside the stated range.`;
 
 /**
+ * What the labels do not say. Every line is a fact read out of Pipeline.js or
+ * measured in the built app — NOT style advice — and each one is here because a
+ * real model got it wrong on the owner's machine (2026-12-28):
+ *  - "Feedback vortex" set zoom and rotation and left blend.active at 0, so the
+ *    picture never spiralled; the check then "switched Feedback on" (already
+ *    on) and still left the gate shut.
+ *  - "Ink on paper" and a "glitch" refine cut the levels for contrast in a dim
+ *    room and the whole frame went black.
+ * The feedback-mode line is a measurement (headless build, Noise on FG, mean
+ * brightness 0–100 after settling, at blend.amount 60 → 95): Multiply 30 → 5,
+ * Burn 27 → 6, Subtract 20 → 3; Screen 67 → 93, Add 79 → 97, Dodge 75 → 96,
+ * Divide 79 → 97; Overlay, Hardlight, Softlight and Difference stayed 25–62.
+ * tests/audit-ai-state.mjs resolves every id named here against the registry.
+ */
+const INSTRUMENT_NOTES = `HOW THE PICTURE IS BUILT — what the labels do not say:
+- FEEDBACK (trails, echoes, a spiral, a tunnel) reaches the picture ONLY when
+  all three are set: blend.active 1, feedback.active 1 (its default) and
+  feedback.mode other than 0 (0 is Off). With blend.active at 0 every feedback.*
+  value does nothing at all. blend.amount is how much of the previous frame is
+  laid back in. feedback.zoom / feedback.rotate / feedback.hor / feedback.ver
+  move that previous frame a little on every pass: small values (1 to 8) make
+  the spiral or the drift, large ones tear it apart.
+- A feedback mode compounds on itself sixty times a second, so blend.amount
+  decides whether it holds. Measured on a mid-grey picture at blend.amount 95:
+  Multiply, Burn and Subtract sink to black; Screen, Add, Dodge and Divide burn
+  out to white. At 60 all of them hold a picture. Keep blend.amount at 70 or
+  under with those modes, or pick Overlay, Softlight, Hardlight or Difference,
+  which stay in range at any amount.
+- LEVELS CUT, they do not tint. effect.lvblack is a floor: everything darker
+  than it becomes pure black. effect.lvwhite is a ceiling: everything brighter
+  becomes pure white. A camera is usually in a dim room, with most of the
+  picture under 30 — so effect.lvblack above about 15 can turn the WHOLE frame
+  black. For contrast, lower effect.lvwhite first (it brightens), keep
+  effect.lvblack small, and use effect.lvgamma (100 is neutral, above 100
+  lightens, below 100 darkens).
+- A DRAWING (ink, pencil, line art, dark marks on white) is effect.edge near
+  100 with effect.edge_inv 1: dark lines on white, already monochrome. It reads
+  the picture's outlines, not its brightness, so it works in any light.
+  Measured: a levels threshold (effect.lvblack 40, effect.lvwhite 60) gives pure
+  black on a dim picture; the edge drawing stays white paper on dim and bright.
+- TWO COLOURS (pastel, tinted, a two-ink print) is effect.duotone: shadows take
+  effect.duohue1, highlights effect.duohue2 (hues 0 to 360). Its dark end is
+  deep, so for PALE colour also raise effect.lvgamma (about 180) and lower
+  effect.outsat (about 60). effect.outsat 0 alone is plain greyscale.
+- SOFTNESS is effect.bloom, or feedback trails with feedback.blur — there is no
+  plain blur control.
+- A black frame is a failed look unless darkness was asked for.`;
+
+/**
  * How a patch asks for MOVEMENT. One origin, like the value rules: generate,
  * variants and refine all carry it, and a wave name or a limit that differed
  * between them would be validated against a table only one of them matches.
@@ -1242,6 +1336,7 @@ markdown fences, no prose before or after:
 }
 Rules:
 ${PATCH_VALUE_RULES}
+${INSTRUMENT_NOTES}
 - Set only the parameters that matter for the look — a focused patch reads
   better than a hundred tweaks. Route the sources first (layer.fg / layer.bg /
   layer.ds), then shape them.
@@ -1272,6 +1367,7 @@ Respond with ONLY a JSON object — no markdown fences, no prose before or after
 }
 Rules:
 ${PATCH_VALUE_RULES}
+${INSTRUMENT_NOTES}
 - Exactly ${n} variants, each a complete patch on its own.
 - Keep each one focused — the parameters that matter, not a hundred tweaks.
   Route the sources first (layer.fg / layer.bg / layer.ds), then shape them.
@@ -1309,6 +1405,7 @@ REFINEMENT RULES — these override any instinct to design a better look:
 - To switch something off, write its off value. You cannot delete an id.
 - If the instruction is vague, make the SMALLEST change that satisfies it.
 ${PATCH_VALUE_RULES}
+${INSTRUMENT_NOTES}
 
 ${motionRules()}
 - In an edit, "motion" lists ONLY what changes: an entry starts a movement or
@@ -1348,14 +1445,20 @@ RULES:
 - If the frame is a fair picture of the look that was asked for, change nothing:
   return "params": {} and say it looks right. That is the expected answer.
 - If the frame is black or nearly empty, blown out to white, or one flat
-  colour, fix THAT first — usually a layer routed to a source with no signal, a
-  keyer removing everything, or a gain / brightness at an extreme.
+  colour, fix THAT first. A black frame shows you nothing about the scene, so
+  do not fine-tune by guessing: put the suspects in the patch BACK TO THEIR
+  DEFAULTS — levels (effect.lvblack / effect.lvwhite), a feedback mode that
+  darkens, a keyer removing everything, a brightness or fade at an extreme, a
+  layer routed to a source with no signal.
+- When a MEASURED line is given, trust it over your eyes: a compressed dark
+  frame can look merely dim.
 - Otherwise make the SMALLEST correction that brings the picture closer to the
   description — at most 8 parameters. Do not redesign the look.
 - Return ONLY the parameters whose value changes.
 - A parameter listed under MOVING is driven by a controller and cannot be
   corrected by value — leave it alone. The frame is one instant of the movement.
-${PATCH_VALUE_RULES}`;
+${PATCH_VALUE_RULES}
+${INSTRUMENT_NOTES}`;
 }
 
 /**
@@ -1917,13 +2020,19 @@ export async function refinePreset(instruction, ps, image = null, originalDesc =
  * for. Returns { params, explanation, rejected, clamped } — and an EMPTY
  * `params` is the normal, good answer here ("it looks right"), not an error.
  */
-export async function reviewPreset(description, ps, image) {
+export async function reviewPreset(description, ps, image, { brightness = null, stillBlack = false } = {}) {
   if (!ps) throw new Error('reviewPreset needs the ParameterSystem');
   if (!image) throw new Error('reviewPreset needs the output frame');
   const allowed = allowedParamIds(ps);
+  const measured = brightness ? `\n\n${brightnessLine(brightness)}` : '';
+  // The second look. The first correction was a guess at a frame that shows
+  // nothing; it did not work, so this one is told to stop adjusting and undo.
+  const again = stillBlack
+    ? '\n\nYOU ALREADY CORRECTED THIS PATCH ONCE AND THE FRAME IS STILL BLACK. Do not adjust anything further: return to its factory default EVERY parameter in the patch that can take the picture to black, and nothing else.'
+    : '';
   const data = _replyObject(await _callRaw(
     reviewSystem(buildParamReference(ps)),
-    `The attached image is what the patch below puts on screen.\n\nLOOK THAT WAS ASKED FOR: "${description}"\n\nPATCH:\n${buildPatchSnapshot(ps).text}`,
+    `The attached image is what the patch below puts on screen.${measured}${again}\n\nLOOK THAT WAS ASKED FOR: "${description}"\n\nPATCH:\n${buildPatchSnapshot(ps).text}`,
     PRESET_TOKENS, image,
   ));
   const { params, rejected, clamped } = _validatePatch(data.params, ps, allowed);

@@ -154,6 +154,8 @@ import {
   generatePresetVariants,
   refinePreset,
   reviewPreset,
+  frameBrightness,
+  isBlackFrame,
   suggestNext,
   cleanSlateValues,
   motionControllers,
@@ -12660,7 +12662,14 @@ void main() {
     /** The frame for the AI, or null — vision off, hidden tab, or a tainted canvas. */
     function look() {
       if (!seeing() || document.hidden) return null;
-      return captureVisionFrame();
+      return captureMeasuredFrame();
+    }
+    /** Let the picture arrive, then photograph it. */
+    async function settledLook() {
+      await morphDone();
+      await sleep(600); // feedback and slow sources need a moment to settle
+      await frames(2);
+      return look();
     }
 
     /**
@@ -12673,19 +12682,39 @@ void main() {
      */
     async function review(desc) {
       if (!seeing()) return { note: "", params: {} };
-      await morphDone();
-      await sleep(600); // feedback and slow sources need a moment to settle
-      await frames(2);
-      const frame = look();
+      const frame = await settledLook();
       if (!frame) return { note: "\n(picture not checked — the frame could not be read)", params: {} };
+      const STILL = "\n⚠ the picture is still black — ↶ Back returns to what you had.";
+      const black = isBlackFrame(frame.brightness);
+      let note = "", params = {};
       try {
-        const fix = await reviewPreset(desc, ps, frame);
+        const fix = await reviewPreset(desc, ps, frame, { brightness: frame.brightness });
         const n = Object.keys(fix.params).length;
-        if (!n) return { note: "\n✓ checked the picture: looks right", params: {} };
+        if (!n) return { note: black ? `\n✓ checked the picture: nothing to correct${STILL}` : "\n✓ checked the picture: looks right", params };
         for (const [id, v] of Object.entries(fix.params)) ps.set(id, v);
-        return { note: `\n✓ checked the picture: adjusted ${n} — ${fix.explanation}`, params: fix.params };
+        params = fix.params;
+        note = `\n✓ checked the picture: adjusted ${n} — ${fix.explanation}`;
+        // A black frame is measured, not judged: the first correction is a
+        // guess at a picture that shows nothing, and it was once reported as
+        // made while the screen stayed black. So measure again, and if it is
+        // still black give the model ONE more turn, told to undo, not to tune.
+        // `black` is the frame BEFORE the fix; the second look is only ever
+        // taken for a look that started black.
+        if (black) {
+          const after = await settledLook();
+          if (after && isBlackFrame(after.brightness)) {
+            const undo = await reviewPreset(desc, ps, after, { brightness: after.brightness, stillBlack: true });
+            const m = Object.keys(undo.params).length;
+            for (const [id, v] of Object.entries(undo.params)) ps.set(id, v);
+            params = { ...params, ...undo.params };
+            if (m) note += `\n✓ still black, so checked again: put back ${m} — ${undo.explanation}`;
+            const last = m ? await settledLook() : after;
+            if (!last || isBlackFrame(last.brightness)) note += STILL;
+          }
+        }
+        return { note, params };
       } catch (err) {
-        return { note: `\n(picture not checked — ${err?.message ?? err})`, params: {} };
+        return { note: `${note}\n(picture not checked — ${err?.message ?? err})`, params };
       }
     }
 
@@ -12813,7 +12842,15 @@ void main() {
         // longer any of them.
         [...choices.children].forEach((el) => el.classList.remove("active"));
         await land(ps.captureState(), r.params, { motion: r.motion, name: lastName });
-        say(`✎ ${r.explanation} (${tally(r)}${frame ? "" : ", without seeing the picture"})`);
+        const head = `✎ ${r.explanation} (${tally(r)}${frame ? "" : ", without seeing the picture"})`;
+        say(head);
+        // A refine is not checked — unless it put the screen out. That costs one
+        // local measurement, and a call only when the result is unusable.
+        const after = frame ? await settledLook() : null;
+        if (after && isBlackFrame(after.brightness) && !isBlackFrame(frame.brightness)) {
+          say(`${head}\n… the picture went black — checking`);
+          say(head + (await review(lastDesc ? `${lastDesc} — then: ${text}` : text)).note);
+        }
       });
       return changed;
     }
@@ -12977,7 +13014,7 @@ void main() {
   // Reimagine sends a larger, cleaner frame (1024px, q0.85) through the SAME
   // path — one grab, two callers, so the opaque-draw and taint rules cannot
   // drift between them.
-  function captureOutputFrame(W, quality) {
+  function captureOutputFrame(W, quality, measure = false) {
     if (!canvas?.width || !canvas?.height) return null;
     const h = Math.max(1, Math.round(W * (canvas.height / canvas.width)));
     // One reused scratch canvas per width — the narrator fires on a timer, and
@@ -12995,7 +13032,9 @@ void main() {
       const url = cv.toDataURL("image/jpeg", quality);
       const comma = url.indexOf(",");
       if (comma === -1) return null;
-      return { b64: url.slice(comma + 1), mime: "image/jpeg" };
+      const out = { b64: url.slice(comma + 1), mime: "image/jpeg" };
+      if (measure) out.brightness = frameBrightness(ctx.getImageData(0, 0, W, h).data);
+      return out;
     } catch {
       // A tainted canvas (a cross-origin movie or image routed into the chain)
       // throws here. Vision degrades to text-only rather than killing the
@@ -13003,6 +13042,10 @@ void main() {
       return null;
     }
   }
+  // The same frame with { brightness } measured off the pixels the model is
+  // sent. Only the State generator's check asks, so the Narrator's timer pays
+  // for no readback.
+  function captureMeasuredFrame() { return captureOutputFrame(VISION_W, 0.6, true); }
 
   // ── Reimagine (AI stills) ─────────────────────────────────────────────────
   // Panel lives under the Stills Buffer (index.html #reimagine-section). The
