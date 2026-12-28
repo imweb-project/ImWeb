@@ -63,6 +63,10 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   name the tool that makes them — an inverted edge drawing, which stays white
   paper in a dim room where a levels threshold measured pure black, and a
   duotone lifted to pale — and the model is told both recipes.
+- **Surprise me threw the three ×3 thumbnails away.** Its three moves used the
+  same row. They now have a row of their own under the thumbnails, and are
+  cleared when you pick another thumbnail, since they were proposed for the
+  picture that was up.
 - **The AI Narrator never mentioned a kaleidoscope, a quad mirror, pixel sort,
   a colour shift, a layer blend mode or feedback drift.** It was reading eight
   parameter names that had since been renamed, which fails silently. It now

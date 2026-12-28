@@ -614,7 +614,17 @@ check('…while the timer-driven ones stay off', ai.getVisionConfig().narrator =
   check('the default model is one on offer', anth.models.includes(anth.defaultModel));
 }
 
-const EXPECTED_CHECKS = 186;
+// ── 17. Surprise me does not throw the three thumbnails away ──
+{
+  const main = readFileSync(resolve(root, 'src/main.js'), 'utf8');
+  const i = main.indexOf('async function surprise()');
+  const body = i === -1 ? '' : main.slice(i, i + 1600);
+  check('the moves have a row of their own', main.includes('id="ai-state-moves"'));
+  check('Surprise me fills that row and leaves the variants alone',
+    i !== -1 && body.includes('clearMoves();') && body.includes('moves.appendChild(b)') && body.includes('suggestNext('));
+}
+
+const EXPECTED_CHECKS = 188;
 if (ran !== EXPECTED_CHECKS) {
   console.error(`FAIL audit-ai-state: ran ${ran} checks, expected ${EXPECTED_CHECKS} — a section was skipped or added without updating the count.`);
   process.exit(1);

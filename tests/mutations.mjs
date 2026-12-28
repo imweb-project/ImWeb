@@ -2626,6 +2626,14 @@ export const MUTATIONS = [
     replace: '"Increase feedback.x to drift the frame"',
   },
   {
+    name: 'ai state: Surprise me clears the three variants',
+    audit: 'audit-ai-state.mjs',
+    file: 'src/main.js',
+    why: 'asking for a next move then throws away the thumbnails the performer was comparing — found by the owner',
+    find: '        clearMoves();\n        moves.classList.remove("hidden");',
+    replace: '        clearChoices();\n        moves.classList.remove("hidden");',
+  },
+  {
     name: 'ai cache: the reference block loses its cache marker',
     audit: 'audit-ai-state.mjs',
     file: 'src/ai/AIFeatures.js',

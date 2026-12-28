@@ -12507,6 +12507,7 @@ void main() {
         </div>
         <div id="ai-preset-result" class="ai-result hidden"></div>
         <div id="ai-state-choices" class="ai-state-choices hidden"></div>
+        <div id="ai-state-moves" class="ai-state-choices hidden"></div>
       </div>
     `;
 
@@ -12514,6 +12515,9 @@ void main() {
     const input = $("ai-preset-input");
     const result = $("ai-preset-result");
     const choices = $("ai-state-choices");
+    // Surprise me's three moves get a row of their own: sharing the variants'
+    // row meant asking for a next move threw the three thumbnails away.
+    const moves = $("ai-state-moves");
     const starterSel = $("ai-state-starter");
     const starterDel = $("ai-state-starter-del");
     const x3 = $("ai-state-x3");
@@ -12719,10 +12723,15 @@ void main() {
     }
 
     // ── New state ──────────────────────────────────────────────────────────
+    function clearMoves() {
+      moves.innerHTML = "";
+      moves.classList.add("hidden");
+    }
     function clearChoices() {
       variants = [];
       choices.innerHTML = "";
       choices.classList.add("hidden");
+      clearMoves();
     }
 
     async function newState() {
@@ -12806,6 +12815,9 @@ void main() {
       // dragged back by a click on a thumbnail.
       await land(cleanSlateValues(ps), v.params, { clean: true, motion: v.motion, keepBack: true, name: v.name });
       lastName = v.name;
+      // Moves were proposed for the picture that was up; another reading is
+      // another picture.
+      clearMoves();
       [...choices.children].forEach((el, k) => el.classList.toggle("active", k === i));
       if (!announce) return;
       const head = `✦ ${v.name} — ${v.explanation} (${tally(v)})`;
@@ -12860,8 +12872,8 @@ void main() {
       await run("surprise", "⏳ Looking…", async () => {
         const frame = look();
         const { suggestions } = await suggestNext(ps, frame);
-        clearChoices();
-        choices.classList.remove("hidden");
+        clearMoves();
+        moves.classList.remove("hidden");
         for (const s of suggestions) {
           const b = document.createElement("button");
           b.className = "import-btn ai-state-suggestion";
@@ -12878,7 +12890,7 @@ void main() {
               b.textContent = `✓ ${s.label}`;
             }
           });
-          choices.appendChild(b);
+          moves.appendChild(b);
         }
         say(`✧ Three next moves${frame ? "" : " (from the patch alone — the picture could not be read)"} — click one to apply it.`);
       });
