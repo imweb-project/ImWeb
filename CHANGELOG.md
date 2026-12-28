@@ -8,6 +8,52 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 
 ## [Unreleased]
 
+### Added
+- **AI State Generator: it sees, it refines, it starts from somewhere.**
+  The panel under **Project → AI** was one blind shot: text in, values out,
+  written over whatever was live. It is now four moves on one text box:
+  - **New state** designs a look on a clean slate — every visual parameter goes
+    back to its default first, so nothing left over from the previous patch
+    breaks the new one — morphs it in like a State, then **looks once at the
+    picture it made** and corrects a black, blown-out or flat frame.
+    Sound, MIDI, projection mapping and your controllers are not touched.
+  - **Refine** applies the text as ONE change to what is on screen ("darker",
+    "slower, more blue"), judged against the current frame.
+  - **Surprise me** shows the AI the picture and offers three next moves, one
+    of them bold; clicking one applies it as a Refine.
+  - **×3** makes New state return three different readings as thumbnails to
+    choose between. Each one flashes on the output for a moment while its
+    thumbnail is taken — an audition, not for mid-performance.
+  - **Back** returns to what was there before the last change (press again to
+    flip), and **Save** stores the look in the next free State **with the name
+    the AI gave it**.
+  - **Start from…** fills the box with one of twelve starting prompts, all
+    answerable with nothing loaded; **＋** saves your own (per browser origin,
+    like the GLSL presets).
+  - **A look can move.** The AI may set up to four parameters moving on their
+    own — a sine, triangle, saw or square wave, or a gliding random — each over
+    a range it chooses, at no more than 3 cycles a second. It is an ordinary
+    LFO or Random on the parameter's badge, so you can edit it there, **Save**
+    keeps it with the State and **Back** undoes it. There is no extra control:
+    "hold still", "slower", "let the hue drift" are **Refine** instructions.
+    A New state now also takes the previous look's LFOs and randoms off the
+    parameters the AI can write, for the same reason it resets their values;
+    MIDI, OSC and gamepad bindings, the mouse, keys, the sound input and Fixed
+    values are never touched.
+  - "State generator sees canvas" joins Narrator and Coach under **⚙ API →
+    Canvas vision**. It is on by default: it only looks when you press a button.
+- **Speak a prompt.** A 🎤 button on the AI State Generator, and the one in
+  Live GLSL's AI dialog, now share one dictation helper with two engines. The
+  browser's own speech recognition is used where it answers. Where it does not
+  — **Brave** ships the interface with the service switched off — a local
+  speech model takes over automatically and is remembered: it works offline,
+  downloads about 41 MB once, and the text arrives when you stop speaking
+  (30 s at most). English. Dictation only fills the box; it never runs anything.
+
+### Fixed
+- **The Live GLSL mic did nothing in Brave.** It now falls back to the local
+  model instead of telling you to type.
+
 ### Changed
 - **Manta ray: the head fins grow out of the head.** The cephalic fins were
   flat sheets of one width hanging in front of the head, with a gap at the

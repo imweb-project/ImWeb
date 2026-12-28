@@ -679,6 +679,37 @@ export class PresetManager extends EventTarget {
   }
 
   /**
+   * Put a set of VALUES on screen as if it were a state — the AI State
+   * Generator's way in. Everything else a state holds (controllers, fx order,
+   * pins, media) is taken from what is live, so only the values move.
+   *
+   * It goes through recallState() rather than writing params itself, so a
+   * generated look obeys exactly what a tile obeys: the morph, the locks
+   * (_stripLocked), pickup arming, the events. A second way in is a second
+   * thing for the next lock to be forgotten in.
+   *
+   * What it replaces becomes "back", as with any recall. `keepBack` leaves the
+   * existing one alone — auditioning three variants must not make the first
+   * variant the thing Back returns to. `snap` skips the morph. `name` is what
+   * the status bar shows (a snapshot with no name reads as "Back" there).
+   *
+   * No tile is lit: a live look is not a stored one until it is saved.
+   */
+  async recallLive(values, { snap = false, keepBack = false, name = null, controllers = null } = {}) {
+    if (!this.current || !values) return;
+    const live = this._captureLive();
+    if (!keepBack) this._back = live;
+    // `controllers` — the generator bag to land with (a look's LFOs and
+    // randoms), in the shape a stored state carries. Left out, what is running
+    // keeps running. Either way it goes through _applyControllerBag in
+    // recallState, the one place a state's generators are applied.
+    await this.recallState(null, {
+      ...live, values: { ...values }, controllers: controllers ?? live.controllers,
+      snap, name: name || 'Live',
+    });
+  }
+
+  /**
    * @param {number|null} stateIndex tile to recall and mark active
    * @param {object|null} snapshot   recallBack() only: recall THIS record
    *   instead of the stored tile (stateIndex may then be null — no tile lit)
@@ -694,7 +725,8 @@ export class PresetManager extends EventTarget {
     p.activeState = stateIndex;
 
     const speed    = this.ps.get('global.morphspeed')?.value ?? 0;
-    const useMorph = speed > 0 && ds.values;
+    // `snap` is set only by recallLive({ snap: true }) — a stored state never carries it.
+    const useMorph = speed > 0 && ds.values && !ds.snap;
 
     // Remember previous active state index (for morph highlight event)
     const prevStateIdx = p.activeState;
